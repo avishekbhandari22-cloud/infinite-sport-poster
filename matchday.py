@@ -134,7 +134,7 @@ def ronaldo_line(rows):
             f"{lead['pts'] - r['pts']} behind leaders {lead['team']}.")
 
 
-def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table"):
+def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table", caption="normal"):
     import standings_post as sp  # needs Pillow; only loaded when something is ready
     now = dt.datetime.now(dt.timezone.utc)
     os.makedirs(out, exist_ok=True)
@@ -165,6 +165,14 @@ def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table"):
         if not item:
             print(f"[{lg}] nothing to post (no table data)")
             continue
+        if caption == "question":  # 'Who will win the league?' caption instead of the results caption
+            try:
+                gq = sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))
+                q = sp.caption_question(lg, gq)
+                if q:
+                    item["caption"] = q
+            except Exception as e:
+                print(f"[{lg}] question caption failed ({e}); keeping the normal caption", file=sys.stderr)
         if ronaldo and lg == "ksa.1":
             line = ronaldo_line(sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))[0]["rows"])
             if line:
@@ -221,6 +229,7 @@ def main():
     ap.add_argument("--gap", type=int, default=20, help="seconds between posts")
     ap.add_argument("--ronaldo", action="store_true", help="add the Ronaldo / Al Nassr line to the Saudi caption")
     ap.add_argument("--style", default="table", choices=["table", "titlerace"], help="picture style")
+    ap.add_argument("--caption", default="normal", choices=["normal", "question"], help="question = Who will win the league? caption")
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc)
     leagues = [x for x in a.only.split(",") if x in LEAGUE_TZ] if a.only else ORDER  # keeps the given order
@@ -239,7 +248,7 @@ def main():
             ready = {}
         ready = {lg: ready.get(lg) or dt.datetime.now(ZoneInfo(LEAGUE_TZ[lg])).date().isoformat()
                  for lg in a.post.split(",") if lg in LEAGUE_TZ}
-        post(ready, a.dry_run, gap=a.gap, ronaldo=a.ronaldo, style=a.style)
+        post(ready, a.dry_run, gap=a.gap, ronaldo=a.ronaldo, style=a.style, caption=a.caption)
 
 
 if __name__ == "__main__":
