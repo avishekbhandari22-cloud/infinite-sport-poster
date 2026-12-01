@@ -407,6 +407,26 @@ def caption_table(lg, groups):
     return "\n".join([l1, l2, facts[day % len(facts)]])
 
 
+def caption_question(lg, groups):
+    """'Who will win the league?' caption, written only from the live table."""
+    rows = groups[0]["rows"]
+    if len(rows) < 3 or rows[0]["mp"] == 0:
+        return None
+    r1, r2, r3 = rows[:3]
+    gap = r1["pts"] - r2["pts"]
+    title = TITLE_EN.get(lg, LEAGUES[lg]["short"])
+    lead = (f"{r1['team']} lead on {r1['pts']} points, {gap} clear of {r2['team']}" if gap > 0
+            else f"{r1['team']} and {r2['team']} are level on {r1['pts']} points")
+    left = max(r["mp"] for r in rows)
+    return "\n".join([
+        f"\U0001F3C6 Who will win {title}?",
+        "",
+        f"{lead}, with {r3['team']} third on {r3['pts']} after {left} games.",
+        f"{r1['team']}, {r2['team']} or {r3['team']}... or someone else? \U0001F914",
+        "Drop your champion in the comments \U0001F447",
+    ])
+
+
 def caption_full(lg, groups, results):
     """Results FIRST (a top club's game on line 1, then the other results), then the table lines."""
     tbl = caption_table(lg, groups)
