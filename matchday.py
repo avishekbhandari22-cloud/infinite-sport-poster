@@ -23,6 +23,8 @@ LEAGUE_TZ = {
 }
 ORDER = list(LEAGUE_TZ)
 STATE = "state/posted.json"
+LAST = "state/last_post.txt"          # time of the last real post: league posts are spaced 1 hour apart
+MIN_GAP = dt.timedelta(hours=1)
 SETTLE = dt.timedelta(hours=2, minutes=5)    # last kickoff -> table safe to read
 TOO_OLD = dt.timedelta(hours=20)            # never post a day that finished long ago
 STALE_PRE = dt.timedelta(hours=4)           # a "not started" match this far past kickoff = postponed
@@ -144,6 +146,15 @@ def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table"):
         if i and not dry_run:
             print(f"waiting {gap}s before {lg}")
             time.sleep(gap)  # wait BEFORE building so the table is fresh at posting time
+        if not dry_run:  # Amisha (1 Dec 2026): league tables go out at least 1 hour apart, also across runs
+            try:
+                last = dt.datetime.fromisoformat(open(LAST).read().strip())
+                wait = (last + MIN_GAP - dt.datetime.now(dt.timezone.utc)).total_seconds()
+                if wait > 0:
+                    print(f"waiting {int(wait // 60)} min so {lg} goes out 1 hour after the previous post")
+                    time.sleep(wait)
+            except (OSError, ValueError):
+                pass
         now = dt.datetime.now(dt.timezone.utc)
         try:
             # MLS keeps its old daily 10:00 rule: post if any MLS match finished in the last ~14 h
@@ -182,6 +193,8 @@ def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table"):
             continue
         post_id = res.get("post_id") or res.get("id")
         print(f"[{lg}] posted {post_id}")
+        os.makedirs(os.path.dirname(LAST), exist_ok=True)
+        open(LAST, "w").write(dt.datetime.now(dt.timezone.utc).isoformat())
         if days != "forced":  # a manual forced repost must not block that night's automatic post
             st.setdefault(lg, []).extend(days.split(","))  # record at once so it is never posted twice
             save_state(st)
