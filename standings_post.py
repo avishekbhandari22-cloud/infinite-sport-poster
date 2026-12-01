@@ -363,12 +363,12 @@ def caption(lg, groups, results):
 IMG_NAME = {"eng.1": "premier_league", "esp.1": "la_liga", "ita.1": "serie_a", "ger.1": "bundesliga",
             "fra.1": "ligue_1", "ksa.1": "saudi_pro_league", "tur.1": "super_lig", "usa.1": "mls_eastern"}
 # language of the 2nd comment. Premier League and MLS: English only (one comment).
-LOCAL_LANG = {"ita.1": "it", "esp.1": "es", "ger.1": "de", "fra.1": "fr", "ksa.1": "ar"}
+LOCAL_LANG = {"ita.1": "it", "esp.1": "es", "ger.1": "de", "fra.1": "fr", "ksa.1": "ar", "tur.1": "tr"}
 SCOPE_EN = {"eng.1": "the Premier League", "esp.1": "La Liga", "ita.1": "Serie A", "ger.1": "the Bundesliga",
             "fra.1": "Ligue 1", "ksa.1": "the Saudi Pro League", "tur.1": "the Süper Lig", "usa.1": "the Eastern Conference"}
 TITLE_EN = {"eng.1": "the Premier League", "esp.1": "La Liga", "ita.1": "the Scudetto", "ger.1": "the Bundesliga",
             "fra.1": "Ligue 1", "ksa.1": "the Saudi Pro League", "tur.1": "the Süper Lig", "usa.1": "the MLS Cup"}
-LG_LOCAL = {"it": "Serie A", "es": "La Liga", "de": "Bundesliga", "fr": "Ligue 1", "ar": "دوري روشن السعودي"}
+LG_LOCAL = {"it": "Serie A", "es": "La Liga", "de": "Bundesliga", "fr": "Ligue 1", "ar": "دوري روشن السعودي", "tr": "Süper Lig"}
 
 
 def _unbeaten(rows):
@@ -433,6 +433,8 @@ def caption_full(lg, groups, results):
 
 
 def _pts(lang, n):
+    if lang == "tr":
+        return f"{n} puan"
     if lang == "ar":
         return "نقطة واحدة" if n == 1 else "نقطتين" if n == 2 else f"{n} نقاط" if 3 <= n <= 10 else f"{n} نقطة"
     one = {"en": "point", "it": "punto", "es": "punto", "de": "Punkt", "fr": "point"}[lang]
@@ -467,6 +469,10 @@ PH = {
                gap="{a} يتصدر بفارق {n} عن {b}.", level="{a} و {b} متعادلان في الصدارة برصيد {n}.",
                title_q="من سيفوز بلقب الدوري؟ \U0001F447", spread="فارق {n} فقط بين الفرق الأربعة الأولى في {lg}. \U0001F525",
                top4_q="من سيحسم المراكز الأربعة الأولى؟ \U0001F447"),
+    "tr": dict(unb1="{a}, {lg}'de yenilgisi olmayan tek takım. \U0001F525", unb2="{a} ve {b}, {lg}'de yenilgisi olmayan iki takım. \U0001F525",
+               gap="{a} zirvede, {b} ile arasında {n} fark var.", level="{a} ve {b} {n} ile zirvede eşit.",
+               title_q="Bu sezon Süper Lig şampiyonu kim olur? \U0001F447", spread="{lg}'de ilk dört takım arasında sadece {n} fark var. \U0001F525",
+               top4_q="Sence ilk dörde kimler girer? \U0001F447"),
 }
 
 
