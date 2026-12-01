@@ -68,7 +68,7 @@ jobs:
         if: ${{ always() && steps.chk.outputs.ready != '' && inputs.dry_run != 'true' }}
         run: |
           git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
-          git add state/posted.json 2>/dev/null || exit 0
+          git add state/posted.json state/last_post.txt 2>/dev/null || git add state/posted.json 2>/dev/null || exit 0
           git commit -qm "posted: ${{ steps.chk.outputs.ready }}" || exit 0
           for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
           exit 1
