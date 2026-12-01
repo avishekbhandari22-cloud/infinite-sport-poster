@@ -19,6 +19,7 @@ on:
       gap_minutes: { description: "minutes between posts (manual runs)", default: "0" }
       ronaldo: { description: "true = add Ronaldo / Al Nassr line to the Saudi caption", default: "false" }
       style: { description: "picture: table or titlerace", default: "table" }
+      caption: { description: "normal, or question = Who will win the league? caption", default: "normal" }
       delay_minutes: { description: "wait this many minutes before posting", default: "0" }
       chain: { description: "true = post only the FIRST league, then start a new run for the rest after gap_minutes", default: "false" }
 permissions:
@@ -63,7 +64,7 @@ jobs:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
         run: |
           GAP=$(( ${{ inputs.gap_minutes || '0' }} * 60 )); [ "$GAP" -gt 0 ] || GAP=20
-          python matchday.py --post "${{ steps.chk.outputs.ready }}" --gap $GAP ${{ inputs.dry_run == 'true' && '--dry-run' || '' }} ${{ inputs.ronaldo == 'true' && '--ronaldo' || '' }} --style ${{ inputs.style || 'table' }}
+          python matchday.py --post "${{ steps.chk.outputs.ready }}" --gap $GAP ${{ inputs.dry_run == 'true' && '--dry-run' || '' }} ${{ inputs.ronaldo == 'true' && '--ronaldo' || '' }} --style ${{ inputs.style || 'table' }} --caption ${{ inputs.caption || 'normal' }}
       - name: Save which league days were posted
         if: ${{ always() && steps.chk.outputs.ready != '' && inputs.dry_run != 'true' }}
         run: |
@@ -80,7 +81,7 @@ jobs:
           REST="${{ inputs.only }}"; REST="${REST#*,}"
           gh workflow run post.yml --repo "${{ github.repository }}" --ref main \
             -f only="$REST" -f force="${{ inputs.force }}" -f dry_run="${{ inputs.dry_run }}" \
-            -f gap_minutes="${{ inputs.gap_minutes }}" -f ronaldo="${{ inputs.ronaldo }}" -f style="${{ inputs.style }}" \
+            -f gap_minutes="${{ inputs.gap_minutes }}" -f ronaldo="${{ inputs.ronaldo }}" -f style="${{ inputs.style }}" -f caption="${{ inputs.caption }}" \
             -f delay_minutes="$(( ${{ inputs.gap_minutes || '60' }} - 2 ))" -f chain=true
       - name: Publish preview pictures (dry run only)
         if: ${{ inputs.dry_run == 'true' && steps.chk.outputs.ready != '' }}
