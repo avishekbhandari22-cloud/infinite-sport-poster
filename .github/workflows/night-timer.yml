@@ -1,5 +1,5 @@
 name: Night timer
-# Starts the league-table check every 30 min from 00:00 to 04:00 Nepal time (UTC+5:45).
+# Starts the league-table check every 30 min from 00:00 to 07:00 Nepal time (UTC+5:45).
 # GitHub often skips scheduled runs, so this job stays alive around the clock (handing over to a
 # fresh run every ~5 h 40 min) and starts "Post league tables" (only=night) itself at :00 and :30.
 # Free for public repos. post.yml keeps its own 04:28 / 05:28 runs as a backup.
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 358
     steps:
-      - name: Tick every 30 minutes, 00:00-04:00 Nepal
+      - name: Tick every 30 minutes, 00:00-07:00 Nepal
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -48,7 +48,7 @@ jobs:
           def next_tick(t):
               base = t.replace(hour=0, minute=0, second=0, microsecond=0)
               for day in (0, 1):
-                  for k in range(9):                 # 00:00, 00:30 ... 04:00
+                  for k in range(15):                # 00:00, 00:30 ... 07:00
                       x = base + dt.timedelta(days=day, minutes=30 * k)
                       if x > t:
                           return x
