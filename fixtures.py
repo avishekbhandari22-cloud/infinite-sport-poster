@@ -68,7 +68,7 @@ def fixtures(lg, now):
     return [m for m in ms if m["t"] <= end][:12]
 
 
-def render(lg, ms):
+def render(lg, ms, mw=None):
     """Dec 2026 design: drawn at 2x (2160x2700) for a sharp picture; bright date bars, big crests and names."""
     S = 2
     def z(v): return int(round(v * S))
@@ -92,7 +92,7 @@ def render(lg, ms):
     by0, by1 = z(116), z(170)
     for y in range(by0, by1):
         k = (y - by0) / (by1 - by0); d.line([(z(230) - z(35) * k, y), (z(850) + z(35) * k, y)], fill=grad((255, 236, 90), (240, 180, 0), k))
-    d.text((WW // 2, (by0 + by1) // 2 + z(2)), "MATCHWEEK FIXTURES", font=F("ExtraBold", z(52)), fill=(15, 10, 25), anchor="mm")
+    d.text((WW // 2, (by0 + by1) // 2 + z(2)), f"MATCHWEEK {mw} FIXTURES" if mw else "MATCHWEEK FIXTURES", font=F("ExtraBold", z(52)), fill=(15, 10, 25), anchor="mm")
     d.text((WW // 2, z(196)), f"KICK-OFF TIMES: {zone.upper()}", font=F("ExtraBold", z(30)), fill=GOLD, anchor="mm")
     days = []
     for m in ms:
@@ -134,6 +134,21 @@ def render(lg, ms):
     return im.convert("RGB")
 
 
+def matchweek(lg, ms):
+    """Round number = most common (games played + 1) among the teams in these fixtures."""
+    try:
+        rows = sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))[0]["rows"]
+        mp = {}
+        for r in rows:
+            for key in (r.get("team"), r.get("full")):
+                if key: mp[ALIAS.get(key, key)] = r["mp"] + 1
+        vals = [mp[t] for m in ms for t in (m["h"], m["a"]) if t in mp]
+        return max(set(vals), key=vals.count) if vals else None
+    except Exception as e:
+        print(f"[{lg}] matchweek unknown ({e})", file=sys.stderr)
+        return None
+
+
 def big_match(lg, ms):
     try:
         rows = sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))[0]["rows"]
@@ -168,7 +183,7 @@ def main():
     ms = fixtures(a.lg, now)
     if not ms:
         print(f"[{a.lg}] no upcoming fixtures found"); return
-    img = render(a.lg, ms); cap, com = texts(a.lg, ms)
+    img = render(a.lg, ms, matchweek(a.lg, ms)); cap, com = texts(a.lg, ms)
     os.makedirs("out", exist_ok=True); img.save(f"out/{a.lg}_fixtures.png")
     print(f"[{a.lg}] {len(ms)} fixtures\n{cap}\n" + "\n".join(f"[{l}] {t}" for l, t in com))
     if a.dry_run:
