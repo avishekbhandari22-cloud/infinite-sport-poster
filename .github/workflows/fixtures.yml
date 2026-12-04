@@ -11,6 +11,7 @@ on:
       delay_minutes: { description: "wait this many minutes before posting", default: "0" }
       dry_run: { description: "true = build only, do not post", default: "false" }
       force: { description: "true = post even if this league's fixtures already went out this week", default: "false" }
+      mode: { description: "fixtures, results (score in place of time) or table (Champions League table, only after matches)", default: "fixtures" }
 permissions:
   contents: write
   actions: write
@@ -37,6 +38,7 @@ jobs:
           DELAY: ${{ inputs.delay_minutes || '0' }}
           DRY: ${{ inputs.dry_run || 'false' }}
           FORCE: ${{ inputs.force || 'false' }}
+          MODE: ${{ inputs.mode || 'fixtures' }}
         run: |
           [ "$DELAY" -gt 0 ] && sleep $((DELAY * 60))
           FIRST=${LEAGUES%%,*}; REST=""; [ "$FIRST" != "$LEAGUES" ] && REST=${LEAGUES#*,}
@@ -45,15 +47,23 @@ jobs:
           git pull -q --rebase || true
           touch state/fixtures_done.txt
           NEXT_DELAY=60
-          if [ "$FORCE" != "true" ] && grep -qx "$WEEK $FIRST" state/fixtures_done.txt; then
+          KEY="$WEEK $FIRST"; [ "$MODE" != "fixtures" ] && KEY="$KEY $MODE"
+          if [ "$MODE" = "table" ]; then
+            CMD="python fixtures.py --lg $FIRST --recent && python cups.py --comp $FIRST --hours 36"
+          elif [ "$MODE" = "results" ]; then
+            CMD="python fixtures.py --lg $FIRST --results"
+          else
+            CMD="python fixtures.py --lg $FIRST"
+          fi
+          if [ "$FORCE" != "true" ] && grep -qx "$KEY" state/fixtures_done.txt; then
             echo "$FIRST fixtures already posted in $WEEK - skipping"; NEXT_DELAY=0
           elif [ "$DRY" = "true" ]; then
-            python fixtures.py --lg "$FIRST" --dry-run
+            if [ "$MODE" = "table" ]; then python cups.py --comp "$FIRST" --hours 36 --dry-run; else bash -c "$CMD --dry-run"; fi
           else
-            if python fixtures.py --lg "$FIRST" | tee out.log && grep -q "posted" out.log; then
-              echo "$WEEK $FIRST" >> state/fixtures_done.txt
+            if bash -c "$CMD" | tee out.log && grep -q "posted" out.log; then
+              echo "$KEY" >> state/fixtures_done.txt
               git add state/fixtures_done.txt && git commit -qm "fixtures: $FIRST $WEEK"
-              for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep 5; done
+              for i in 1 2 3 4 5 6; do git push -q && break; git fetch -q && git reset -q --hard origin/main && echo "$KEY" >> state/fixtures_done.txt && git add state/fixtures_done.txt && git commit -qm "fixtures: $KEY"; sleep $((RANDOM % 8 + 2)); done
             else
               NEXT_DELAY=0
             fi
