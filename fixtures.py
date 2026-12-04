@@ -93,7 +93,7 @@ def render(lg, ms, mw=None):
     for y in range(by0, by1):
         k = (y - by0) / (by1 - by0); d.line([(z(230) - z(35) * k, y), (z(850) + z(35) * k, y)], fill=grad((255, 236, 90), (240, 180, 0), k))
     d.text((WW // 2, (by0 + by1) // 2 + z(2)), f"MATCHWEEK {mw} FIXTURES" if mw else "MATCHWEEK FIXTURES", font=F("ExtraBold", z(52)), fill=(15, 10, 25), anchor="mm")
-    d.text((WW // 2, z(196)), f"KICK-OFF TIMES: {zone.upper()}", font=F("ExtraBold", z(30)), fill=GOLD, anchor="mm")
+    d.text((WW // 2, z(196)), f"KICK-OFF TIMES: {zone.upper()}", font=F("ExtraBold", z(30)), fill=(215, 205, 255), anchor="mm")
     days = []
     for m in ms:
         k = m["t"].astimezone(tz).date()
@@ -108,12 +108,12 @@ def render(lg, ms, mw=None):
         # bright gold date bar across the card width
         for yy in range(z(y + 3), z(y + DH - 3)):
             kk = (yy - z(y + 3)) / max(1, z(DH - 6))
-            d.line([(z(30), yy), (WW - z(30), yy)], fill=grad((255, 226, 60), (235, 170, 0), kk))
-        d.text((WW // 2, z(y + DH / 2) + z(1)), k.strftime("%A %d %B").upper(), font=F("ExtraBold", z(36)), fill=(20, 10, 40), anchor="mm")
+            d.line([(z(30), yy), (WW - z(30), yy)], fill=grad((130, 70, 240), (85, 35, 180), kk))
+        d.text((WW // 2, z(y + DH / 2) + z(1)), k.strftime("%A %d %B").upper(), font=F("ExtraBold", z(36)), fill=WHITE, anchor="mm")
         y += DH + GAPD / 2
         for m in lst:
             box = Image.new("RGBA", (WW, HH), (0, 0, 0, 0)); bd = ImageDraw.Draw(box)
-            bd.rounded_rectangle([z(30), z(y + 3), WW - z(30), z(y + RH - 3)], z(18), fill=(10, 6, 38, 240), outline=(255, 214, 0, 255), width=z(2))
+            bd.rounded_rectangle([z(30), z(y + 3), WW - z(30), z(y + RH - 3)], z(18), fill=(10, 6, 38, 240), outline=(150, 110, 240, 255), width=z(2))
             im.alpha_composite(box); d = ImageDraw.Draw(im); cy = z(y + RH / 2)
             for (x, logo, name) in ((90, m["hl"], m["h"]), (W - 90, m["al"], m["a"])):
                 lg_im = sp.fetch_logo(logo, 400) if logo else None
