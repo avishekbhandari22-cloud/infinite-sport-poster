@@ -103,7 +103,7 @@ def render(lg, ms, mw=None):
     DH, GAPD = 48, 6; n = len(ms)
     RH = min(110, (Y1 - Y0 - (DH + GAPD) * len(days)) / n)
     y = Y0
-    lr = min(42, RH * 0.42); nf = min(52, RH * 0.52); tf = min(40, RH * 0.40)
+    lr = min(46, RH * 0.46); nf = min(58, RH * 0.58); tf = min(40, RH * 0.40)
     for k, lst in days:
         # bright gold date bar across the card width
         for yy in range(z(y + 3), z(y + DH - 3)):
@@ -113,16 +113,17 @@ def render(lg, ms, mw=None):
         y += DH + GAPD / 2
         for m in lst:
             box = Image.new("RGBA", (WW, HH), (0, 0, 0, 0)); bd = ImageDraw.Draw(box)
-            bd.rounded_rectangle([z(30), z(y + 3), WW - z(30), z(y + RH - 3)], z(18), fill=(255, 255, 255, 34), outline=(190, 160, 255, 255), width=z(2))
+            bd.rounded_rectangle([z(30), z(y + 3), WW - z(30), z(y + RH - 3)], z(18), fill=(10, 6, 38, 240), outline=(255, 214, 0, 255), width=z(2))
             im.alpha_composite(box); d = ImageDraw.Draw(im); cy = z(y + RH / 2)
-            for (x, logo, name) in ((92, m["hl"], m["h"]), (W - 92, m["al"], m["a"])):
+            for (x, logo, name) in ((90, m["hl"], m["h"]), (W - 90, m["al"], m["a"])):
                 lg_im = sp.fetch_logo(logo, 400) if logo else None
-                if not put_logo(im, z(x), cy, z(lr), lg_im, z(lr * 1.55), z(3)):
+                if not put_logo(im, z(x), cy, z(lr), lg_im, z(lr * 1.72), z(3)):
                     initials(d, z(x), cy, name, z(lr * 1.6))
                 d = ImageDraw.Draw(im)
             for (x, name, anc) in ((150, m["h"], "lm"), (W - 150, m["a"], "rm")):
                 s = nf
-                while d.textlength(name, font=F("ExtraBold", z(s))) > z(290) and s > 18: s -= 1
+                while d.textlength(name, font=F("ExtraBold", z(s))) > z(300) and s > 18: s -= 1
+                d.text((z(x) + z(2), cy + z(3)), name, font=F("ExtraBold", z(s)), fill=(0, 0, 0), anchor=anc)
                 d.text((z(x), cy), name, font=F("ExtraBold", z(s)), fill=WHITE, anchor=anc)
             tt = "TBC" if m["tbd"] else m["t"].astimezone(tz).strftime("%H:%M")
             d.rounded_rectangle([WW // 2 - z(66), cy - z(RH * 0.27), WW // 2 + z(66), cy + z(RH * 0.27)], z(12), fill=(25, 12, 70), outline=GOLD, width=z(3))
