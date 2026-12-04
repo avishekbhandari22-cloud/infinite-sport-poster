@@ -40,10 +40,17 @@ def nm(t):
 
 
 def fixtures(lg, now):
-    a = now.strftime("%Y%m%d"); b = (now + dt.timedelta(days=9)).strftime("%Y%m%d")
-    js = sp.http_json(sp.ESPN_SB.format(lg=lg, d=f"{a}-{b}"))
+    evs, seen = [], set()
+    for k in range(8):  # one day at a time (ESPN refuses long date ranges)
+        day = (now + dt.timedelta(days=k)).strftime("%Y%m%d")
+        try:
+            for ev in sp.http_json(sp.ESPN_SB.format(lg=lg, d=day)).get("events", []):
+                if ev["id"] not in seen:
+                    seen.add(ev["id"]); evs.append(ev)
+        except Exception as e:
+            print(f"[{lg}] {day}: {e}", file=sys.stderr)
     ms = []
-    for ev in js.get("events", []):
+    for ev in evs:
         c = ev["competitions"][0]
         if c["status"]["type"]["state"] != "pre":
             continue
