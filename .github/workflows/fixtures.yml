@@ -62,6 +62,12 @@ jobs:
             gh workflow run fixtures.yml --repo "$GITHUB_REPOSITORY" --ref main \
               -f leagues="$REST" -f delay_minutes=$NEXT_DELAY -f dry_run=false -f force="$FORCE"
           fi
+      - name: Publish preview picture (dry run only)
+        if: ${{ inputs.dry_run == 'true' }}
+        run: |
+          mkdir -p /tmp/p && cp out/*.png /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-fixtures
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm preview && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-fixtures
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: fixtures-pictures, path: out/*.png, if-no-files-found: ignore }
