@@ -106,10 +106,10 @@ def render(lg, ms, mw=None):
     lr = min(46, RH * 0.46); nf = min(58, RH * 0.58); tf = min(40, RH * 0.40)
     for k, lst in days:
         # bright gold date bar across the card width
-        for yy in range(z(y + 3), z(y + DH - 3)):
-            kk = (yy - z(y + 3)) / max(1, z(DH - 6))
-            d.line([(z(30), yy), (WW - z(30), yy)], fill=grad((130, 70, 240), (85, 35, 180), kk))
-        d.text((WW // 2, z(y + DH / 2) + z(1)), k.strftime("%A %d %B").upper(), font=F("ExtraBold", z(36)), fill=WHITE, anchor="mm")
+        # centred pink date tab with a white edge, so it stands out from the purple background
+        d.rounded_rectangle([z(190), z(y + 6), WW - z(190), z(y + DH - 2)], z(22), fill=(0, 0, 0))
+        d.rounded_rectangle([z(190), z(y + 2), WW - z(190), z(y + DH - 4)], z(22), fill=(228, 32, 112), outline=WHITE, width=z(3))
+        d.text((WW // 2, z(y + DH / 2) + z(1)), k.strftime("%A %d %B").upper(), font=F("ExtraBold", z(34)), fill=WHITE, anchor="mm")
         y += DH + GAPD / 2
         for m in lst:
             box = Image.new("RGBA", (WW, HH), (0, 0, 0, 0)); bd = ImageDraw.Draw(box)
