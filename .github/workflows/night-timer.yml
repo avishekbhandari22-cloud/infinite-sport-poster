@@ -93,8 +93,13 @@ jobs:
               time.sleep(min(max(0, wait), 1800))   # wake at least every 30 min to pick up new one-off posts
               if now() >= tick and tick <= nxt:
                   run("post.yml", only="night", dry_run="false")
-              f = now()   # Fridays from 09:30 Nepal: matchweek fixtures (fixtures.yml skips leagues already posted this week)
-              if f.weekday() == 4 and f.hour * 60 + f.minute >= 570 and f.date() not in fired:
-                  fired.add(f.date())
-                  run("fixtures.yml")
+              f = now()   # weekly posts (fixtures.yml skips anything already posted that week)
+              ucl_after = "results" if f.date() >= dt.date(2027, 1, 29) else "table"   # knockouts: results; league phase: table
+              weekly = [(4, 570, "fri-fixtures", {}),                                                 # Fri 09:30 league fixtures
+                        (0, 570, "mon-ucl", {"leagues": "uefa.champions"}),                          # Mon 09:30 Champions League fixtures
+                        (3, 315, "thu-ucl", {"leagues": "uefa.champions", "mode": ucl_after})]       # Thu 05:15 UCL table / results
+              for wd, hm, name, inputs in weekly:
+                  if f.weekday() == wd and f.hour * 60 + f.minute >= hm and (f.date(), name) not in fired:
+                      fired.add((f.date(), name))
+                      run("fixtures.yml", **inputs)
           EOF
