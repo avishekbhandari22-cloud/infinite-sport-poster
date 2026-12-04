@@ -499,7 +499,7 @@ PH = {
 def _comment(lg, rows, lang):
     """Two lines in `lang`. Rotates between three angles by day so the same comment does not repeat."""
     ph = PH[lang]
-    lgn = SCOPE_EN[lg] if lang == "en" else LG_LOCAL[lang]
+    lgn = SCOPE_EN[lg] if lang == "en" else (LEAGUES[lg]["name"] if lang == "tr" and lg != "tur.1" else LG_LOCAL[lang])
     title = TITLE_EN[lg]
     r1, r2, r4 = rows[0], rows[1], rows[3]
     gap = r1["pts"] - r2["pts"]
@@ -525,6 +525,11 @@ def make_comments(lg, groups):
     out = [("en", _comment(lg, rows, "en"))]
     if lg in LOCAL_LANG:
         out.append((LOCAL_LANG[lg], _comment(lg, rows, LOCAL_LANG[lg])))
+    if LOCAL_LANG.get(lg) != "tr" and "tr" in PH:  # Amisha (4 Dec 2026): one Turkish comment on every post
+        try:
+            out.append(("tr", _comment(lg, rows, "tr")))
+        except Exception:
+            pass
     return out
 
 
