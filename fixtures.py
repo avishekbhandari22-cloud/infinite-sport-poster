@@ -69,61 +69,68 @@ def fixtures(lg, now):
 
 
 def render(lg, ms):
+    """Dec 2026 design: drawn at 2x (2160x2700) for a sharp picture; bright date bars, big crests and names."""
+    S = 2
+    def z(v): return int(round(v * S))
     tz, zone = ZoneInfo(TZ[lg][0]), zone_label(lg, ms[0]["t"])
-    st = STYLE[lg]
-    im = background().convert("RGBA"); d = ImageDraw.Draw(im)
-    ecx, ecy, er = 86, 62, 46
-    elogo = sp.fetch_logo(LEAGUE_LOGO.format(id=st["emblem"]), 300)
+    st = STYLE[lg]; WW, HH = W * S, H * S
+    im = background().resize((WW, HH), Image.LANCZOS).convert("RGBA"); d = ImageDraw.Draw(im)
+    ecx, ecy, er = z(86), z(62), z(46)
+    elogo = sp.fetch_logo(LEAGUE_LOGO.format(id=st["emblem"]), 500)
     if elogo is not None:
-        put_logo(im, ecx, ecy, er, elogo, 70, 3)
+        put_logo(im, ecx, ecy, er, elogo, z(70), z(3))
     else:
-        d.ellipse([ecx - er, ecy - er, ecx + er, ecy + er], fill=WHITE, outline=(170, 120, 255), width=3); ball(d, ecx, ecy, 32)
+        d.ellipse([ecx - er, ecy - er, ecx + er, ecy + er], fill=WHITE, outline=(170, 120, 255), width=z(3)); ball(d, ecx, ecy, z(32))
     d = ImageDraw.Draw(im)
-    d.line([(150, 22), (150, 102)], fill=WHITE, width=4)
+    d.line([(z(150), z(22)), (z(150), z(102))], fill=WHITE, width=z(4))
     title = " ".join(st["lines"]); sz = 66
-    while d.textlength(title, font=PF(sz)) > 640 and sz > 30: sz -= 2
-    d.text((172, 66), title, font=PF(sz), fill=WHITE, anchor="lm")
-    infinity(d, 872, 60, 20, GOLD, 6)
-    d.text((910, 46), "INFINITE", font=F("ExtraBold", 30), fill=WHITE, anchor="lm"); d.text((910, 76), "SPORT", font=F("ExtraBold", 30), fill=GOLD, anchor="lm")
-    by0, by1 = 116, 168
+    while d.textlength(title, font=PF(z(sz))) > z(640) and sz > 30: sz -= 2
+    d.text((z(172), z(66)), title, font=PF(z(sz)), fill=WHITE, anchor="lm")
+    infinity(d, z(872), z(60), z(20), GOLD, z(6))
+    d.text((z(910), z(46)), "INFINITE", font=F("ExtraBold", z(30)), fill=WHITE, anchor="lm")
+    d.text((z(910), z(76)), "SPORT", font=F("ExtraBold", z(30)), fill=GOLD, anchor="lm")
+    by0, by1 = z(116), z(170)
     for y in range(by0, by1):
-        k = (y - by0) / (by1 - by0); d.line([(230 - 35 * k, y), (850 + 35 * k, y)], fill=grad((255, 236, 90), (240, 180, 0), k))
-    d.text((W // 2, (by0 + by1) // 2 + 2), "MATCHWEEK FIXTURES", font=F("ExtraBold", 50), fill=(15, 10, 25), anchor="mm")
-    d.text((W // 2, 192), f"KICK-OFF TIMES: {zone.upper()}", font=F("Bold", 30), fill=(210, 200, 255), anchor="mm")
-    # group by local day
+        k = (y - by0) / (by1 - by0); d.line([(z(230) - z(35) * k, y), (z(850) + z(35) * k, y)], fill=grad((255, 236, 90), (240, 180, 0), k))
+    d.text((WW // 2, (by0 + by1) // 2 + z(2)), "MATCHWEEK FIXTURES", font=F("ExtraBold", z(52)), fill=(15, 10, 25), anchor="mm")
+    d.text((WW // 2, z(196)), f"KICK-OFF TIMES: {zone.upper()}", font=F("ExtraBold", z(30)), fill=GOLD, anchor="mm")
     days = []
     for m in ms:
         k = m["t"].astimezone(tz).date()
         if not days or days[-1][0] != k: days.append((k, []))
         days[-1][1].append(m)
-    Y0, Y1 = 216, H - STRIP - 10
-    DH = 50; n = len(ms); RH = min(104, (Y1 - Y0 - DH * len(days) - 8 * len(days)) // n)
+    Y0, Y1 = 222, H - STRIP - 8
+    DH, GAPD = 48, 6; n = len(ms)
+    RH = min(110, (Y1 - Y0 - (DH + GAPD) * len(days)) / n)
     y = Y0
-    lr = min(36, int(RH * 0.40)); nf = min(46, int(RH * 0.48))
+    lr = min(42, RH * 0.42); nf = min(52, RH * 0.52); tf = min(40, RH * 0.40)
     for k, lst in days:
-        d.rounded_rectangle([250, y + 4, W - 250, y + DH - 4], 14, fill=(70, 30, 150), outline=(170, 120, 255), width=2)
-        d.text((W // 2, y + DH // 2), k.strftime("%A %d %B").upper(), font=F("ExtraBold", 34), fill=WHITE, anchor="mm")
-        y += DH + 4
+        # bright gold date bar across the card width
+        for yy in range(z(y + 3), z(y + DH - 3)):
+            kk = (yy - z(y + 3)) / max(1, z(DH - 6))
+            d.line([(z(30), yy), (WW - z(30), yy)], fill=grad((255, 226, 60), (235, 170, 0), kk))
+        d.text((WW // 2, z(y + DH / 2) + z(1)), k.strftime("%A %d %B").upper(), font=F("ExtraBold", z(36)), fill=(20, 10, 40), anchor="mm")
+        y += DH + GAPD / 2
         for m in lst:
-            box = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            ImageDraw.Draw(box).rounded_rectangle([30, y + 3, W - 30, y + RH - 3], 16, fill=(8, 10, 30, 215), outline=(120, 90, 220, 255), width=2)
-            im.alpha_composite(box); d = ImageDraw.Draw(im); cy = y + RH // 2
-            for (x, logo, name) in ((86, m["hl"], m["h"]), (W - 86, m["al"], m["a"])):
-                lg_im = sp.fetch_logo(logo, 200) if logo else None
-                if not put_logo(im, x, cy, lr, lg_im, lr * 1.6):
-                    initials(d, x, cy, name, lr * 1.6)
+            box = Image.new("RGBA", (WW, HH), (0, 0, 0, 0)); bd = ImageDraw.Draw(box)
+            bd.rounded_rectangle([z(30), z(y + 3), WW - z(30), z(y + RH - 3)], z(18), fill=(255, 255, 255, 34), outline=(190, 160, 255, 255), width=z(2))
+            im.alpha_composite(box); d = ImageDraw.Draw(im); cy = z(y + RH / 2)
+            for (x, logo, name) in ((92, m["hl"], m["h"]), (W - 92, m["al"], m["a"])):
+                lg_im = sp.fetch_logo(logo, 400) if logo else None
+                if not put_logo(im, z(x), cy, z(lr), lg_im, z(lr * 1.55), z(3)):
+                    initials(d, z(x), cy, name, z(lr * 1.6))
                 d = ImageDraw.Draw(im)
-            for (x, name, anc) in ((140, m["h"], "lm"), (W - 140, m["a"], "rm")):
+            for (x, name, anc) in ((150, m["h"], "lm"), (W - 150, m["a"], "rm")):
                 s = nf
-                while d.textlength(name, font=F("Bold", s)) > 300 and s > 18: s -= 1
-                d.text((x, cy), name, font=F("Bold", s), fill=WHITE, anchor=anc)
+                while d.textlength(name, font=F("ExtraBold", z(s))) > z(290) and s > 18: s -= 1
+                d.text((z(x), cy), name, font=F("ExtraBold", z(s)), fill=WHITE, anchor=anc)
             tt = "TBC" if m["tbd"] else m["t"].astimezone(tz).strftime("%H:%M")
-            d.rounded_rectangle([W // 2 - 82, cy - RH * 0.33, W // 2 + 82, cy + RH * 0.33], 12, fill=(255, 214, 0))
-            d.text((W // 2, cy + 2), tt, font=F("ExtraBold", int(RH * 0.5)), fill=(15, 10, 25), anchor="mm")
+            d.rounded_rectangle([WW // 2 - z(66), cy - z(RH * 0.27), WW // 2 + z(66), cy + z(RH * 0.27)], z(12), fill=(25, 12, 70), outline=GOLD, width=z(3))
+            d.text((WW // 2, cy + z(1)), tt, font=F("ExtraBold", z(tf)), fill=GOLD, anchor="mm")
             y += RH
-        y += 8
-    d.rectangle([0, H - STRIP, W, H], fill=(10, 6, 40))
-    d.text((W // 2, H - STRIP // 2), "FOLLOW INFINITE SPORT FOR MORE UPDATES", font=F("ExtraBold", 26), fill=GOLD, anchor="mm")
+        y += GAPD / 2
+    d.rectangle([0, HH - z(STRIP), WW, HH], fill=(10, 6, 40))
+    d.text((WW // 2, HH - z(STRIP) // 2), "FOLLOW INFINITE SPORT FOR MORE UPDATES", font=F("ExtraBold", z(26)), fill=GOLD, anchor="mm")
     return im.convert("RGB")
 
 
