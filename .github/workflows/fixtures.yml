@@ -1,0 +1,67 @@
+name: Matchweek fixtures
+# Every Friday (started by the night timer at about 09:30 Nepal time; this cron is a backup):
+# one fixtures picture per league, 1 hour apart. Kick-off times in each league's own country time.
+# Each run posts the FIRST league in the list, then starts a new run for the rest 60 min later.
+on:
+  schedule:
+    - cron: "47 3 * * 5"   # about 09:32 Nepal, Friday (backup)
+  workflow_dispatch:
+    inputs:
+      leagues: { description: "league codes in posting order", default: "esp.1,ger.1,fra.1,ita.1,eng.1,tur.1,ksa.1" }
+      delay_minutes: { description: "wait this many minutes before posting", default: "0" }
+      dry_run: { description: "true = build only, do not post", default: "false" }
+      force: { description: "true = post even if this league's fixtures already went out this week", default: "false" }
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: fixtures-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  post:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install
+        run: pip install -r requirements.txt && sudo apt-get install -y fonts-dejavu-core >/dev/null
+      - name: Post the first league, then start the next run
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          LEAGUES: ${{ inputs.leagues || 'esp.1,ger.1,fra.1,ita.1,eng.1,tur.1,ksa.1' }}
+          DELAY: ${{ inputs.delay_minutes || '0' }}
+          DRY: ${{ inputs.dry_run || 'false' }}
+          FORCE: ${{ inputs.force || 'false' }}
+        run: |
+          [ "$DELAY" -gt 0 ] && sleep $((DELAY * 60))
+          FIRST=${LEAGUES%%,*}; REST=""; [ "$FIRST" != "$LEAGUES" ] && REST=${LEAGUES#*,}
+          WEEK=$(TZ=Asia/Kathmandu date +%G-W%V)
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git pull -q --rebase || true
+          touch state/fixtures_done.txt
+          NEXT_DELAY=60
+          if [ "$FORCE" != "true" ] && grep -qx "$WEEK $FIRST" state/fixtures_done.txt; then
+            echo "$FIRST fixtures already posted in $WEEK - skipping"; NEXT_DELAY=0
+          elif [ "$DRY" = "true" ]; then
+            python fixtures.py --lg "$FIRST" --dry-run
+          else
+            if python fixtures.py --lg "$FIRST" | tee out.log && grep -q "posted" out.log; then
+              echo "$WEEK $FIRST" >> state/fixtures_done.txt
+              git add state/fixtures_done.txt && git commit -qm "fixtures: $FIRST $WEEK"
+              for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep 5; done
+            else
+              NEXT_DELAY=0
+            fi
+          fi
+          if [ -n "$REST" ] && [ "$DRY" != "true" ]; then
+            gh workflow run fixtures.yml --repo "$GITHUB_REPOSITORY" --ref main \
+              -f leagues="$REST" -f delay_minutes=$NEXT_DELAY -f dry_run=false -f force="$FORCE"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fixtures-pictures, path: out/*.png, if-no-files-found: ignore }
