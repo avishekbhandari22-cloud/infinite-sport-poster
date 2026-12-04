@@ -14,7 +14,14 @@ from stadium import (W, H, STRIP, GOLD, WHITE, F, PF, STYLE, ALIAS, LEAGUE_LOGO,
 TZ = {"eng.1": ("Europe/London", "UK time"), "esp.1": ("Europe/Madrid", "Spain time"),
       "ita.1": ("Europe/Rome", "Italy time"), "ger.1": ("Europe/Berlin", "Germany time"),
       "fra.1": ("Europe/Paris", "France time"), "ksa.1": ("Asia/Riyadh", "Saudi time"),
-      "tur.1": ("Europe/Istanbul", "Turkey time")}
+      "tur.1": ("Europe/Istanbul", "Turkey time"),
+      "uefa.champions": ("Europe/Paris", "Central European time")}
+UCL = "uefa.champions"
+KO_FROM = dt.datetime(2027, 1, 29, tzinfo=dt.timezone.utc)  # Champions League knockout rounds start after the league phase
+
+
+def knockout(lg, when):
+    return lg == UCL and when >= KO_FROM
 
 
 def zone_label(lg, when):
@@ -22,7 +29,7 @@ def zone_label(lg, when):
     off = when.astimezone(ZoneInfo(TZ[lg][0])).utcoffset().total_seconds() / 3600
     return f"{TZ[lg][1]} (GMT{'+' if off >= 0 else '-'}{abs(off):g})" if off else f"{TZ[lg][1]} (GMT)"
 HASH = {"eng.1": "#PremierLeague", "esp.1": "#LaLiga", "ita.1": "#SerieA", "ger.1": "#Bundesliga",
-        "fra.1": "#Ligue1", "ksa.1": "#RSL", "tur.1": "#SüperLig"}
+        "fra.1": "#Ligue1", "ksa.1": "#RSL", "tur.1": "#SüperLig", "uefa.champions": "#UCL #ChampionsLeague"}
 LOC = {  # one comment line per language: {lg} league, {n} games, {h} {a} big match
     "es": "📅 Jornada de {lg}: {n} partidos. Partido clave: {h} vs {a}. ¿Quién gana? 👇",
     "it": "📅 Giornata di {lg}: {n} partite. Big match: {h} vs {a}. Chi vince? 👇",
@@ -39,9 +46,10 @@ def nm(t):
     return ALIAS.get(n, n)
 
 
-def fixtures(lg, now):
+def fixtures(lg, now, results=False):
+    """Upcoming matches (or, with results=True, matches finished in the last ~2 days, with scores)."""
     evs, seen = [], set()
-    for k in range(8):  # one day at a time (ESPN refuses long date ranges)
+    for k in (range(-2, 1) if results else range(8)):  # one day at a time (ESPN refuses long date ranges)
         day = (now + dt.timedelta(days=k)).strftime("%Y%m%d")
         try:
             for ev in sp.http_json(sp.ESPN_SB.format(lg=lg, d=day)).get("events", []):
@@ -52,23 +60,31 @@ def fixtures(lg, now):
     ms = []
     for ev in evs:
         c = ev["competitions"][0]
-        if c["status"]["type"]["state"] != "pre":
-            continue
+        state = c["status"]["type"]["state"]
         t = dt.datetime.fromisoformat(ev["date"].replace("Z", "+00:00"))
-        if t < now:
+        if results:
+            if state != "post" or now - t > dt.timedelta(hours=60):
+                continue
+        elif state != "pre" or t < now:
             continue
-        h = next(x for x in c["competitors"] if x["homeAway"] == "home")["team"]
-        w = next(x for x in c["competitors"] if x["homeAway"] == "away")["team"]
+        hc = next(x for x in c["competitors"] if x["homeAway"] == "home")
+        wc = next(x for x in c["competitors"] if x["homeAway"] == "away")
+        h, w = hc["team"], wc["team"]
         ms.append(dict(t=t, h=nm(h), a=nm(w), hl=h.get("logo"), al=w.get("logo"),
+                       score=f"{hc.get('score', '?')} - {wc.get('score', '?')}" if results else None,
                        tbd=c["status"]["type"].get("detail", "").upper().startswith("TBD")))
     ms.sort(key=lambda m: m["t"])
     if not ms:
         return []
+    if results:
+        return ms[-18:]
+    if lg == UCL and ms[0]["t"] - now > dt.timedelta(days=3):  # Monday post: only this week's Champions League games
+        return []
     end = ms[0]["t"] + dt.timedelta(days=4)
-    return [m for m in ms if m["t"] <= end][:12]
+    return [m for m in ms if m["t"] <= end][:18 if lg == UCL else 12]
 
 
-def render(lg, ms, mw=None):
+def render(lg, ms, mw=None, results=False):
     """Dec 2026 design: drawn at 2x (2160x2700) for a sharp picture; bright date bars, big crests and names."""
     S = 2
     def z(v): return int(round(v * S))
@@ -89,11 +105,13 @@ def render(lg, ms, mw=None):
     infinity(d, z(872), z(60), z(20), GOLD, z(6))
     d.text((z(910), z(46)), "INFINITE", font=F("ExtraBold", z(30)), fill=WHITE, anchor="lm")
     d.text((z(910), z(76)), "SPORT", font=F("ExtraBold", z(30)), fill=GOLD, anchor="lm")
+    kind = "RESULTS" if results else "FIXTURES"
+    banner = f"MATCHWEEK {mw} {kind}" if mw else (f"KNOCKOUT {kind}" if knockout(lg, ms[0]["t"]) else f"MATCHWEEK {kind}")
     by0, by1 = z(116), z(170)
     for y in range(by0, by1):
         k = (y - by0) / (by1 - by0); d.line([(z(230) - z(35) * k, y), (z(850) + z(35) * k, y)], fill=grad((255, 236, 90), (240, 180, 0), k))
-    d.text((WW // 2, (by0 + by1) // 2 + z(2)), f"MATCHWEEK {mw} FIXTURES" if mw else "MATCHWEEK FIXTURES", font=F("ExtraBold", z(52)), fill=(15, 10, 25), anchor="mm")
-    d.text((WW // 2, z(196)), f"KICK-OFF TIMES: {zone.upper()}", font=F("ExtraBold", z(30)), fill=(215, 205, 255), anchor="mm")
+    d.text((WW // 2, (by0 + by1) // 2 + z(2)), banner, font=F("ExtraBold", z(52)), fill=(15, 10, 25), anchor="mm")
+    d.text((WW // 2, z(196)), (f"DATES IN {zone.upper()}" if results else f"KICK-OFF TIMES: {zone.upper()}"), font=F("ExtraBold", z(30)), fill=(215, 205, 255), anchor="mm")
     days = []
     for m in ms:
         k = m["t"].astimezone(tz).date()
@@ -125,7 +143,7 @@ def render(lg, ms, mw=None):
                 while d.textlength(name, font=F("ExtraBold", z(s))) > z(300) and s > 18: s -= 1
                 d.text((z(x) + z(2), cy + z(3)), name, font=F("ExtraBold", z(s)), fill=(0, 0, 0), anchor=anc)
                 d.text((z(x), cy), name, font=F("ExtraBold", z(s)), fill=WHITE, anchor=anc)
-            tt = "TBC" if m["tbd"] else m["t"].astimezone(tz).strftime("%H:%M")
+            tt = m["score"] if m.get("score") else ("TBC" if m["tbd"] else m["t"].astimezone(tz).strftime("%H:%M"))
             d.rounded_rectangle([WW // 2 - z(66), cy - z(RH * 0.27), WW // 2 + z(66), cy + z(RH * 0.27)], z(12), fill=(25, 12, 70), outline=GOLD, width=z(3))
             d.text((WW // 2, cy + z(1)), tt, font=F("ExtraBold", z(tf)), fill=GOLD, anchor="mm")
             y += RH
@@ -135,14 +153,16 @@ def render(lg, ms, mw=None):
     return im.convert("RGB")
 
 
-def matchweek(lg, ms):
+def matchweek(lg, ms, results=False):
     """Round number = most common (games played + 1) among the teams in these fixtures."""
+    if knockout(lg, ms[0]["t"]):
+        return None
     try:
         rows = sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))[0]["rows"]
         mp = {}
         for r in rows:
             for key in (r.get("team"), r.get("full")):
-                if key: mp[ALIAS.get(key, key)] = r["mp"] + 1
+                if key: mp[ALIAS.get(key, key)] = r["mp"] + (0 if results else 1)
         vals = [mp[t] for m in ms for t in (m["h"], m["a"]) if t in mp]
         return max(set(vals), key=vals.count) if vals else None
     except Exception as e:
@@ -163,14 +183,19 @@ def big_match(lg, ms):
         return ms[0]
 
 
-def texts(lg, ms):
+def texts(lg, ms, results=False):
     tz, zone = ZoneInfo(TZ[lg][0]), zone_label(lg, ms[0]["t"])
-    name = sp.LEAGUES[lg]["name"]; bm = big_match(lg, ms)
+    name = sp.LEAGUES.get(lg, {}).get("name") or ("Champions League" if lg == UCL else lg)
+    if results:
+        lines = "\n".join(f"{m['h']} {m['score']} {m['a']}" for m in ms)
+        cap = (f"⚽ {name} results\n\n{lines}\n\nWhich result surprised you most? 👇\n{HASH[lg]} #InfiniteSport")
+        return cap, [("tr", f"⚽ {name} sonuçları: {len(ms)} maç oynandı. En çok hangi sonuç sizi şaşırttı? 👇")]
+    bm = big_match(lg, ms)
     d1 = ms[0]["t"].astimezone(tz).strftime("%d %b"); d2 = ms[-1]["t"].astimezone(tz).strftime("%d %b")
     bt = bm["t"].astimezone(tz).strftime("%a %H:%M")
     cap = (f"📅 {name} matchweek fixtures\n\n{len(ms)} games from {d1} to {d2} (kick-off times in {zone}).\n"
            f"🔥 Game of the week: {bm['h']} vs {bm['a']} ({bt})\n\n"
-           f"Who are you backing this weekend? Drop your predictions 👇\n{HASH[lg]} #InfiniteSport")
+           f"Who are you backing {'this week' if lg == UCL else 'this weekend'}? Drop your predictions 👇\n{HASH[lg]} #InfiniteSport")
     langs = [l for l in (sp.LOCAL_LANG.get(lg), "tr") if l]
     langs = list(dict.fromkeys(langs))
     com = [(l, LOC[l].format(lg=LGNAME.get(l, {}).get(lg, name), n=len(ms), h=bm["h"], a=bm["a"])) for l in langs]
@@ -179,13 +204,18 @@ def texts(lg, ms):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--lg", required=True); ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--results", action="store_true", help="results of the last ~2 days, score in place of the time")
+    ap.add_argument("--recent", action="store_true", help="exit 0 only if a match finished in the last 36 h (no post)")
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc)
-    ms = fixtures(a.lg, now)
+    if a.recent:
+        rec = [m for m in fixtures(a.lg, now, True) if now - m["t"] < dt.timedelta(hours=36)]
+        print(f"[{a.lg}] {len(rec)} matches finished in the last 36 h"); sys.exit(0 if rec else 1)
+    ms = fixtures(a.lg, now, a.results)
     if not ms:
-        print(f"[{a.lg}] no upcoming fixtures found"); return
-    img = render(a.lg, ms, matchweek(a.lg, ms)); cap, com = texts(a.lg, ms)
-    os.makedirs("out", exist_ok=True); img.save(f"out/{a.lg}_fixtures.png")
+        print(f"[{a.lg}] no {'recent results' if a.results else 'upcoming fixtures'} found"); return
+    img = render(a.lg, ms, matchweek(a.lg, ms, a.results), a.results); cap, com = texts(a.lg, ms, a.results)
+    os.makedirs("out", exist_ok=True); img.save(f"out/{a.lg}_{'results' if a.results else 'fixtures'}.png")
     print(f"[{a.lg}] {len(ms)} fixtures\n{cap}\n" + "\n".join(f"[{l}] {t}" for l, t in com))
     if a.dry_run:
         return
