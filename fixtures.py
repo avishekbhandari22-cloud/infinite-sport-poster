@@ -297,6 +297,7 @@ def publish(a, img, cap, com):
     pid = res.get("post_id") or res.get("id"); print(f"[{a.lg}] posted {pid}")
     try: sp.fb_like(pid, token)
     except Exception as e: print(f"like failed: {e}", file=sys.stderr)
+    sp.cross_engage(pid, a.lg)
     for l, t in com:
         try: sp.fb_comment_text(pid, token, t); print(f"[{a.lg}] comment [{l}] posted")
         except Exception as e: print(f"[{a.lg}] comment [{l}] failed: {e}", file=sys.stderr)
