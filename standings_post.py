@@ -701,6 +701,7 @@ HELLO = {  # short comments from our second Page (NBA & NFL Updates), picked at 
 def cross_engage(post_id, lg):
     """Amisha (5 Dec 2026): 90 s after the post, NBA & NFL Updates likes it, then adds one short comment. Never fails the post."""
     import random
+    return  # PAUSED 5 Dec 2026 after a Facebook identity check on Amisha's account - do not re-enable without her OK
     tok = os.environ.get("FB_PAGE_TOKEN_NBA")
     if not tok or not post_id:
         return
