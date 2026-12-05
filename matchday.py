@@ -268,6 +268,7 @@ def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table", captio
             sp.fb_like(post_id, token)
         except Exception as e:
             print(f"[{lg}] like failed: {e}", file=sys.stderr)
+        sp.cross_engage(post_id, lg)
         for lang, text in item["comments"]:
             try:
                 sp.fb_comment_text(post_id, token, text)
