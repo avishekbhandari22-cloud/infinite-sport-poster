@@ -13,7 +13,7 @@ A league is "ready" for a match day (the league's own local calendar day, e.g. S
   * and that league + day has not been posted before (state/posted.json).
 So La Liga posts after Sunday's last La Liga game, the Premier League after its own last game, and so on.
 """
-import argparse, datetime as dt, json, os, sys, time, urllib.request
+import argparse, subprocess, datetime as dt, json, os, sys, time, urllib.request
 from zoneinfo import ZoneInfo
 
 SB = "https://site.api.espn.com/apis/site/v2/sports/soccer/{lg}/scoreboard?dates={d}"
@@ -48,6 +48,51 @@ def load_state():
         return json.load(open(STATE))
     except Exception:
         return {}
+
+
+def _git(*a):
+    return subprocess.run(["git", *a], capture_output=True, text=True)
+
+
+def remote_state():
+    """posted.json and last_post.txt as they are on GitHub right now (other runs may have posted since we started)."""
+    if not os.path.isdir(".git") or _git("fetch", "-q", "origin", "main").returncode:
+        return None, None
+    try:
+        st = json.loads(_git("show", "origin/main:" + STATE).stdout or "{}")
+    except ValueError:
+        st = None
+    try:
+        last = dt.datetime.fromisoformat(_git("show", "origin/main:" + LAST).stdout.strip())
+    except ValueError:
+        last = None
+    return st, last
+
+
+def push_state(st, msg):
+    """Merge our record with GitHub's and push it straight away, so no other run can post the same league day."""
+    if not os.path.isdir(".git"):
+        return
+    _git("config", "user.name", "poster-bot"); _git("config", "user.email", "poster-bot@users.noreply.github.com")
+    for i in range(6):
+        rst, rlast = remote_state()
+        for k, v in (rst or {}).items():
+            st.setdefault(k, []).extend(v)
+        save_state(st)
+        try:
+            mine = dt.datetime.fromisoformat(open(LAST).read().strip())
+            if rlast and rlast > mine:
+                open(LAST, "w").write(rlast.isoformat())
+        except (OSError, ValueError):
+            pass
+        _git("reset", "-q", "--mixed", "origin/main")
+        _git("add", STATE, LAST)
+        _git("commit", "-qm", msg)
+        if _git("push", "-q", "origin", "HEAD:main").returncode == 0:
+            print(f"saved to GitHub: {msg}")
+            return
+        time.sleep(3 + 2 * i)
+    print(f"WARNING: could not save '{msg}' to GitHub", file=sys.stderr)
 
 
 def save_state(st):
@@ -155,6 +200,18 @@ def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table", captio
                     time.sleep(wait)
             except (OSError, ValueError):
                 pass
+        if not dry_run:  # Amisha (5 Dec 2026): never post twice - re-check GitHub right before posting
+            rst, rlast = remote_state()
+            if rst is not None and days != "forced" and set(days.split(",")) <= set(rst.get(lg, [])):
+                print(f"[{lg}] {days} was already posted by another run - skipping")
+                continue
+            if rlast and (wait := (rlast + MIN_GAP - dt.datetime.now(dt.timezone.utc)).total_seconds()) > 0:
+                print(f"waiting {int(wait // 60)} min (another run posted at {rlast:%H:%M} UTC)")
+                time.sleep(wait)
+                rst, _ = remote_state()
+                if rst is not None and days != "forced" and set(days.split(",")) <= set(rst.get(lg, [])):
+                    print(f"[{lg}] {days} was already posted by another run - skipping")
+                    continue
         now = dt.datetime.now(dt.timezone.utc)
         try:
             # MLS keeps its old daily 10:00 rule: post if any MLS match finished in the last ~14 h
@@ -206,6 +263,7 @@ def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table", captio
         if days != "forced":  # a manual forced repost must not block that night's automatic post
             st.setdefault(lg, []).extend(days.split(","))  # record at once so it is never posted twice
             save_state(st)
+        push_state(st, f"posted: {lg} {days}")
         try:
             sp.fb_like(post_id, token)
         except Exception as e:
