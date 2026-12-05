@@ -686,7 +686,7 @@ def fb_like(post_id, token):
         return json.load(r)
 
 
-HELLO = {  # short comments from our second Page (Infinite Information), picked at random so they never look copy-pasted
+HELLO = {  # short comments from our second Page (NBA & NFL Updates), picked at random so they never look copy-pasted
     "eng.1": ["Premier League never disappoints 🔥", "Tight at the top this season 👀", "Who's your pick for the title? 🏆"],
     "esp.1": ["LaLiga is heating up 🔥", "Barça or Madrid this year? 👀", "What a matchweek in Spain ⚽"],
     "ita.1": ["Serie A is so close this year 🔥", "Calcio at its best ⚽", "Who wins the Scudetto? 🏆"],
@@ -699,22 +699,22 @@ HELLO = {  # short comments from our second Page (Infinite Information), picked 
 
 
 def cross_engage(post_id, lg):
-    """Like + one short comment from the second Page, if its token is set (secret FB_PAGE_TOKEN_INFO). Never fails the post."""
+    """Amisha (5 Dec 2026): 90 s after the post, NBA & NFL Updates likes it, then adds one short comment. Never fails the post."""
     import random
-    tok = os.environ.get("FB_PAGE_TOKEN_INFO")
+    tok = os.environ.get("FB_PAGE_TOKEN_NBA")
     if not tok or not post_id:
         return
-    time.sleep(90)  # Amisha (5 Dec 2026): the like comes 90 seconds after the post
+    time.sleep(90)
     try:
-        fb_like(post_id, tok); print(f"[{lg}] liked by Infinite Information")
+        fb_like(post_id, tok); print(f"[{lg}] liked by NBA & NFL Updates")
     except Exception as e:
-        print(f"[{lg}] Infinite Information like failed: {e}", file=sys.stderr)
+        print(f"[{lg}] NBA & NFL Updates like failed: {e}", file=sys.stderr)
     try:
-        time.sleep(random.randint(30, 90))
+        time.sleep(random.randint(20, 60))
         fb_comment_text(post_id, tok, random.choice(HELLO.get(lg, ["Great update ⚽🔥"])))
-        print(f"[{lg}] comment by Infinite Information posted")
+        print(f"[{lg}] comment by NBA & NFL Updates posted")
     except Exception as e:
-        print(f"[{lg}] Infinite Information comment failed: {e}", file=sys.stderr)
+        print(f"[{lg}] NBA & NFL Updates comment failed: {e}", file=sys.stderr)
 
 
 def to_png(img):
