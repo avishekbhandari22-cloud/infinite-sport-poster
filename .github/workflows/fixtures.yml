@@ -11,7 +11,7 @@ on:
       delay_minutes: { description: "wait this many minutes before posting", default: "0" }
       dry_run: { description: "true = build only, do not post", default: "false" }
       force: { description: "true = post even if this league's fixtures already went out this week", default: "false" }
-      mode: { description: "fixtures, results (score in place of time) or table (Champions League table, only after matches)", default: "fixtures" }
+      mode: { description: "fixtures, progress (matchweek so far: scores + times), results (score in place of time) or table (Champions League table, only after matches)", default: "fixtures" }
 permissions:
   contents: write
   actions: write
@@ -50,6 +50,8 @@ jobs:
           KEY="$WEEK $FIRST"; [ "$MODE" != "fixtures" ] && KEY="$KEY $MODE"
           if [ "$MODE" = "table" ]; then
             CMD="python fixtures.py --lg $FIRST --recent && python cups.py --comp $FIRST --hours 36"
+          elif [ "$MODE" = "progress" ]; then
+            CMD="python fixtures.py --lg $FIRST --progress"; KEY="$KEY $(TZ=Asia/Kathmandu date +%a)"
           elif [ "$MODE" = "results" ]; then
             CMD="python fixtures.py --lg $FIRST --results"
           else
