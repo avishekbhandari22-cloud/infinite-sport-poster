@@ -63,6 +63,7 @@ jobs:
         env:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_TOKEN_INFO: ${{ secrets.FB_PAGE_TOKEN_INFO }}
         run: |
           GAP=$(( ${{ inputs.gap_minutes || '0' }} * 60 )); [ "$GAP" -gt 0 ] || GAP=20
           python matchday.py --post "${{ steps.chk.outputs.ready }}" --gap $GAP ${{ inputs.dry_run == 'true' && '--dry-run' || '' }} ${{ inputs.ronaldo == 'true' && '--ronaldo' || '' }} --style ${{ inputs.style || 'table' }} --caption ${{ inputs.caption || 'normal' }}
