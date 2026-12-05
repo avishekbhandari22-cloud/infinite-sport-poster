@@ -66,16 +66,18 @@ def progress_round(lg, now):
         ms.append(dict(t=t, h=nm(hc["team"]), a=nm(wc["team"]), hl=hc["team"].get("logo"), al=wc["team"].get("logo"),
                        score=f"{hc.get('score', '?')} - {wc.get('score', '?')}" if state == "post" else None,
                        tbd=c["status"]["type"].get("detail", "").upper().startswith("TBD")))
-    ms.sort(key=lambda m: m["t"])
-    # split into rounds wherever there is a gap of more than 2 days; keep the round with the latest finished game
-    rounds, cur = [], []
+    # this round = going back from the latest game, every team plays once; a team seen again belongs to the previous round
+    ms = [m for m in ms if m["t"] <= now + dt.timedelta(days=3)]
+    ms.sort(key=lambda m: m["t"], reverse=True)
+    seen_t, rnd = set(), []
     for m in ms:
-        if cur and m["t"] - cur[-1]["t"] > dt.timedelta(days=2):
-            rounds.append(cur); cur = []
-        cur.append(m)
-    if cur: rounds.append(cur)
-    done = [r for r in rounds if any(m["score"] for m in r)]
-    return done[-1][:18] if done else []
+        if m["h"] in seen_t or m["a"] in seen_t:
+            continue
+        if rnd and rnd[0]["t"] - m["t"] > dt.timedelta(days=5):
+            break
+        seen_t.update((m["h"], m["a"])); rnd.append(m)
+    rnd.sort(key=lambda m: m["t"])
+    return rnd[:18]
 
 
 def fixtures(lg, now, results=False):
