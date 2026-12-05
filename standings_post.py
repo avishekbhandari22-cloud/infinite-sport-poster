@@ -704,12 +704,13 @@ def cross_engage(post_id, lg):
     tok = os.environ.get("FB_PAGE_TOKEN_INFO")
     if not tok or not post_id:
         return
+    time.sleep(90)  # Amisha (5 Dec 2026): the like comes 90 seconds after the post
     try:
         fb_like(post_id, tok); print(f"[{lg}] liked by Infinite Information")
     except Exception as e:
         print(f"[{lg}] Infinite Information like failed: {e}", file=sys.stderr)
     try:
-        time.sleep(random.randint(20, 90))
+        time.sleep(random.randint(30, 90))
         fb_comment_text(post_id, tok, random.choice(HELLO.get(lg, ["Great update ⚽🔥"])))
         print(f"[{lg}] comment by Infinite Information posted")
     except Exception as e:
