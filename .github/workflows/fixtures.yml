@@ -33,6 +33,7 @@ jobs:
         env:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_TOKEN_INFO: ${{ secrets.FB_PAGE_TOKEN_INFO }}
           GH_TOKEN: ${{ github.token }}
           LEAGUES: ${{ inputs.leagues || 'esp.1,ger.1,fra.1,ita.1,eng.1,tur.1,ksa.1' }}
           DELAY: ${{ inputs.delay_minutes || '0' }}
