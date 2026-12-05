@@ -1,0 +1,32 @@
+name: Like + comment from NBA & NFL Updates
+# Manual test: NBA & NFL Updates likes and comments on Infinite sport's newest post (or the post_id given).
+on:
+  workflow_dispatch:
+    inputs:
+      post_id: { description: "post id (empty = the newest Infinite sport post)", default: "" }
+      league: { description: "league code for the comment wording", default: "esp.1" }
+jobs:
+  engage:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_TOKEN_NBA: ${{ secrets.FB_PAGE_TOKEN_NBA }}
+          POST_ID: ${{ inputs.post_id }}
+          LG: ${{ inputs.league }}
+        run: |
+          python - <<'EOF'
+          import json, os, urllib.request, standings_post as sp
+          pid = os.environ.get("POST_ID")
+          if not pid:
+              u = f"{sp.GRAPH}/{os.environ['FB_PAGE_ID']}/posts?limit=1&fields=id,message,created_time&access_token={os.environ['FB_PAGE_TOKEN']}"
+              p = json.load(urllib.request.urlopen(u, timeout=60))["data"][0]
+              pid = p["id"]; print("newest post:", p["created_time"], (p.get("message") or "")[:80].replace("\n", " "))
+          sp.cross_engage(pid, os.environ.get("LG") or "esp.1")
+          EOF
