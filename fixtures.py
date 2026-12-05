@@ -46,6 +46,38 @@ def nm(t):
     return ALIAS.get(n, n)
 
 
+def progress_round(lg, now):
+    """This matchweek so far: finished games with their score, the rest with their kick-off time."""
+    evs, seen = [], set()
+    for k in range(-4, 4):
+        day = (now + dt.timedelta(days=k)).strftime("%Y%m%d")
+        try:
+            for ev in sp.http_json(sp.ESPN_SB.format(lg=lg, d=day)).get("events", []):
+                if ev["id"] not in seen:
+                    seen.add(ev["id"]); evs.append(ev)
+        except Exception as e:
+            print(f"[{lg}] {day}: {e}", file=sys.stderr)
+    ms = []
+    for ev in evs:
+        c = ev["competitions"][0]; state = c["status"]["type"]["state"]
+        t = dt.datetime.fromisoformat(ev["date"].replace("Z", "+00:00"))
+        hc = next(x for x in c["competitors"] if x["homeAway"] == "home")
+        wc = next(x for x in c["competitors"] if x["homeAway"] == "away")
+        ms.append(dict(t=t, h=nm(hc["team"]), a=nm(wc["team"]), hl=hc["team"].get("logo"), al=wc["team"].get("logo"),
+                       score=f"{hc.get('score', '?')} - {wc.get('score', '?')}" if state == "post" else None,
+                       tbd=c["status"]["type"].get("detail", "").upper().startswith("TBD")))
+    ms.sort(key=lambda m: m["t"])
+    # split into rounds wherever there is a gap of more than 2 days; keep the round with the latest finished game
+    rounds, cur = [], []
+    for m in ms:
+        if cur and m["t"] - cur[-1]["t"] > dt.timedelta(days=2):
+            rounds.append(cur); cur = []
+        cur.append(m)
+    if cur: rounds.append(cur)
+    done = [r for r in rounds if any(m["score"] for m in r)]
+    return done[-1][:18] if done else []
+
+
 def fixtures(lg, now, results=False):
     """Upcoming matches (or, with results=True, matches finished in the last ~2 days, with scores)."""
     evs, seen = [], set()
@@ -84,7 +116,7 @@ def fixtures(lg, now, results=False):
     return [m for m in ms if m["t"] <= end][:18 if lg == UCL else 12]
 
 
-def render(lg, ms, mw=None, results=False):
+def render(lg, ms, mw=None, results=False, progress=False):
     """Dec 2026 design: drawn at 2x (2160x2700) for a sharp picture; bright date bars, big crests and names."""
     S = 2
     def z(v): return int(round(v * S))
@@ -105,7 +137,7 @@ def render(lg, ms, mw=None, results=False):
     infinity(d, z(872), z(60), z(20), GOLD, z(6))
     d.text((z(910), z(46)), "INFINITE", font=F("ExtraBold", z(30)), fill=WHITE, anchor="lm")
     d.text((z(910), z(76)), "SPORT", font=F("ExtraBold", z(30)), fill=GOLD, anchor="lm")
-    kind = "RESULTS" if results else "FIXTURES"
+    kind = "RESULTS" if results or (progress and all(m.get("score") for m in ms)) else ("SCORES" if progress else "FIXTURES")
     banner = f"MATCHWEEK {mw} {kind}" if mw else (f"KNOCKOUT {kind}" if knockout(lg, ms[0]["t"]) else f"MATCHWEEK {kind}")
     by0, by1 = z(116), z(170)
     for y in range(by0, by1):
@@ -121,7 +153,7 @@ def render(lg, ms, mw=None, results=False):
     DH, GAPD = 48, 6; n = len(ms)
     RH = min(110, (Y1 - Y0 - (DH + GAPD) * len(days)) / n)
     y = Y0
-    lr = min(46, RH * 0.46); nf = min(58, RH * 0.58); tf = min(40, RH * 0.40)
+    lr = min(46, RH * 0.46); nf = min(58, RH * 0.58) - 1; tf = min(40, RH * 0.40)
     for k, lst in days:
         # bright gold date bar across the card width
         # centred yellow date tab, so it stands out from the purple background
@@ -144,8 +176,10 @@ def render(lg, ms, mw=None, results=False):
                 d.text((z(x) + z(2), cy + z(3)), name, font=F("ExtraBold", z(s)), fill=(0, 0, 0), anchor=anc)
                 d.text((z(x), cy), name, font=F("ExtraBold", z(s)), fill=WHITE, anchor=anc)
             tt = m["score"] if m.get("score") else ("TBC" if m["tbd"] else m["t"].astimezone(tz).strftime("%H:%M"))
-            d.rounded_rectangle([WW // 2 - z(66), cy - z(RH * 0.27), WW // 2 + z(66), cy + z(RH * 0.27)], z(12), fill=(25, 12, 70), outline=GOLD, width=z(3))
-            d.text((WW // 2, cy + z(1)), tt, font=F("ExtraBold", z(tf)), fill=GOLD, anchor="mm")
+            played = bool(m.get("score"))  # finished game: gold box with the score; still to play: dark box with the time
+            d.rounded_rectangle([WW // 2 - z(66), cy - z(RH * 0.27), WW // 2 + z(66), cy + z(RH * 0.27)], z(12),
+                                fill=GOLD if played else (25, 12, 70), outline=GOLD, width=z(3))
+            d.text((WW // 2, cy + z(1)), tt, font=F("ExtraBold", z(tf)), fill=(20, 10, 40) if played else GOLD, anchor="mm")
             y += RH
         y += GAPD / 2
     d.rectangle([0, HH - z(STRIP), WW, HH], fill=(10, 6, 40))
@@ -153,7 +187,7 @@ def render(lg, ms, mw=None, results=False):
     return im.convert("RGB")
 
 
-def matchweek(lg, ms, results=False):
+def matchweek(lg, ms, results=False, progress=False):
     """Round number = most common (games played + 1) among the teams in these fixtures."""
     if knockout(lg, ms[0]["t"]):
         return None
@@ -162,8 +196,9 @@ def matchweek(lg, ms, results=False):
         mp = {}
         for r in rows:
             for key in (r.get("team"), r.get("full")):
-                if key: mp[ALIAS.get(key, key)] = r["mp"] + (0 if results else 1)
-        vals = [mp[t] for m in ms for t in (m["h"], m["a"]) if t in mp]
+                if key: mp[ALIAS.get(key, key)] = r["mp"]
+        add = lambda m: 0 if (results or (progress and m.get("score"))) else 1
+        vals = [mp[t] + add(m) for m in ms for t in (m["h"], m["a"]) if t in mp]
         return max(set(vals), key=vals.count) if vals else None
     except Exception as e:
         print(f"[{lg}] matchweek unknown ({e})", file=sys.stderr)
@@ -183,9 +218,31 @@ def big_match(lg, ms):
         return ms[0]
 
 
-def texts(lg, ms, results=False):
+def texts(lg, ms, results=False, progress=False, mw=None):
     tz, zone = ZoneInfo(TZ[lg][0]), zone_label(lg, ms[0]["t"])
     name = sp.LEAGUES.get(lg, {}).get("name") or ("Champions League" if lg == UCL else lg)
+    if progress:
+        done = [m for m in ms if m.get("score")]; left = [m for m in ms if not m.get("score")]
+        wk = f"matchweek {mw}" if mw else "this matchweek"
+        cap = f"⚽ {name} {wk} so far\n\n" + "\n".join(f"{m['h']} {m['score']} {m['a']}" for m in done)
+        if left:
+            cap += "\n\n⏳ Still to play:\n" + "\n".join(
+                f"{m['h']} vs {m['a']} ({m['t'].astimezone(tz):%a %H:%M})" for m in left) + f"\n(times in {zone})"
+        cap += f"\n\nWhich result surprised you most? 👇\n{HASH[lg]} #InfiniteSport"
+        trw = f"{mw}. hafta" if mw else "bu hafta"
+        com = [("tr", f"⚽ {name} {trw}: {len(done)} maç oynandı" + (f", {len(left)} maç kaldı" if left else "") +
+                ". En çok hangi sonuç sizi şaşırttı? 👇")]
+        loc = sp.LOCAL_LANG.get(lg)
+        PROG = {"es": "⚽ {lg}: {d} partidos jugados{l}. ¿Qué resultado te sorprendió más? 👇",
+                "it": "⚽ {lg}: {d} partite giocate{l}. Quale risultato ti ha sorpreso di più? 👇",
+                "de": "⚽ {lg}: {d} Spiele gespielt{l}. Welches Ergebnis hat dich am meisten überrascht? 👇",
+                "fr": "⚽ {lg} : {d} matchs joués{l}. Quel résultat vous a le plus surpris ? 👇",
+                "ar": "⚽ {lg}: أقيمت {d} مباريات{l}. أي نتيجة فاجأتك أكثر؟ 👇"}
+        LEFT = {"es": ", quedan {n}", "it": ", ne restano {n}", "de": ", {n} stehen noch aus", "fr": ", il en reste {n}", "ar": "، وتبقى {n}"}
+        if loc in PROG:
+            com.insert(0, (loc, PROG[loc].format(lg=LGNAME.get(loc, {}).get(lg, name), d=len(done),
+                                                 l=LEFT[loc].format(n=len(left)) if left else "")))
+        return cap, com
     if results:
         lines = "\n".join(f"{m['h']} {m['score']} {m['a']}" for m in ms)
         cap = (f"⚽ {name} results\n\n{lines}\n\nWhich result surprised you most? 👇\n{HASH[lg]} #InfiniteSport")
@@ -205,18 +262,32 @@ def texts(lg, ms, results=False):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--lg", required=True); ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--results", action="store_true", help="results of the last ~2 days, score in place of the time")
+    ap.add_argument("--progress", action="store_true", help="this matchweek so far: scores for finished games, times for the rest")
     ap.add_argument("--recent", action="store_true", help="exit 0 only if a match finished in the last 36 h (no post)")
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc)
     if a.recent:
         rec = [m for m in fixtures(a.lg, now, True) if now - m["t"] < dt.timedelta(hours=36)]
         print(f"[{a.lg}] {len(rec)} matches finished in the last 36 h"); sys.exit(0 if rec else 1)
+    if a.progress:
+        ms = progress_round(a.lg, now)
+        if not ms or not any(m.get("score") for m in ms):
+            print(f"[{a.lg}] no finished games in this matchweek yet"); return
+        mw = matchweek(a.lg, ms, progress=True)
+        img = render(a.lg, ms, mw, progress=True); cap, com = texts(a.lg, ms, progress=True, mw=mw)
+        os.makedirs("out", exist_ok=True); img.save(f"out/{a.lg}_progress.png")
+        print(f"[{a.lg}] matchweek so far: {sum(1 for m in ms if m.get('score'))}/{len(ms)} played\n{cap}\n" + "\n".join(f"[{l}] {t}" for l, t in com))
+        return publish(a, img, cap, com)
     ms = fixtures(a.lg, now, a.results)
     if not ms:
         print(f"[{a.lg}] no {'recent results' if a.results else 'upcoming fixtures'} found"); return
     img = render(a.lg, ms, matchweek(a.lg, ms, a.results), a.results); cap, com = texts(a.lg, ms, a.results)
     os.makedirs("out", exist_ok=True); img.save(f"out/{a.lg}_{'results' if a.results else 'fixtures'}.png")
     print(f"[{a.lg}] {len(ms)} fixtures\n{cap}\n" + "\n".join(f"[{l}] {t}" for l, t in com))
+    publish(a, img, cap, com)
+
+
+def publish(a, img, cap, com):
     if a.dry_run:
         return
     page, token = os.environ["FB_PAGE_ID"], os.environ["FB_PAGE_TOKEN"]
