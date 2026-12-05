@@ -96,6 +96,8 @@ jobs:
               f = now()   # weekly posts (fixtures.yml skips anything already posted that week)
               ucl_after = "results" if f.date() >= dt.date(2027, 1, 29) else "table"   # knockouts: results; league phase: table
               weekly = [(4, 570, "fri-fixtures", {}),                                                 # Fri 09:30 league fixtures
+                        (6, 360, "sun-progress", {"mode": "progress"}),                               # Sun 06:00 matchweek so far
+                        (0, 360, "mon-progress", {"mode": "progress"}),                               # Mon 06:00 matchweek so far
                         (0, 570, "mon-ucl", {"leagues": "uefa.champions"}),                          # Mon 09:30 Champions League fixtures
                         (3, 315, "thu-ucl", {"leagues": "uefa.champions", "mode": ucl_after})]       # Thu 05:15 UCL table / results
               for wd, hm, name, inputs in weekly:
