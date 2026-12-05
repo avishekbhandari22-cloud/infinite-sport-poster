@@ -686,6 +686,36 @@ def fb_like(post_id, token):
         return json.load(r)
 
 
+HELLO = {  # short comments from our second Page (Infinite Information), picked at random so they never look copy-pasted
+    "eng.1": ["Premier League never disappoints 🔥", "Tight at the top this season 👀", "Who's your pick for the title? 🏆"],
+    "esp.1": ["LaLiga is heating up 🔥", "Barça or Madrid this year? 👀", "What a matchweek in Spain ⚽"],
+    "ita.1": ["Serie A is so close this year 🔥", "Calcio at its best ⚽", "Who wins the Scudetto? 🏆"],
+    "ger.1": ["Bundesliga always delivers goals ⚽", "Can anyone stop Bayern? 👀", "Great weekend of football 🔥"],
+    "fra.1": ["Ligue 1 is getting interesting 🔥", "PSG again or a surprise? 👀", "Big games in France this week ⚽"],
+    "ksa.1": ["Saudi Pro League keeps growing 🔥", "Ronaldo and co. at it again ⚽", "Great race in the RSL 👀"],
+    "tur.1": ["Süper Lig is always dramatic 🔥", "Galatasaray or Fenerbahçe? 👀", "Turkish football never sleeps ⚽"],
+    "uefa.champions": ["Champions League nights are the best 🌟", "Who goes all the way this year? 🏆", "Big European week ahead ⚽"],
+}
+
+
+def cross_engage(post_id, lg):
+    """Like + one short comment from the second Page, if its token is set (secret FB_PAGE_TOKEN_INFO). Never fails the post."""
+    import random
+    tok = os.environ.get("FB_PAGE_TOKEN_INFO")
+    if not tok or not post_id:
+        return
+    try:
+        fb_like(post_id, tok); print(f"[{lg}] liked by Infinite Information")
+    except Exception as e:
+        print(f"[{lg}] Infinite Information like failed: {e}", file=sys.stderr)
+    try:
+        time.sleep(random.randint(20, 90))
+        fb_comment_text(post_id, tok, random.choice(HELLO.get(lg, ["Great update ⚽🔥"])))
+        print(f"[{lg}] comment by Infinite Information posted")
+    except Exception as e:
+        print(f"[{lg}] Infinite Information comment failed: {e}", file=sys.stderr)
+
+
 def to_png(img):
     b = io.BytesIO()
     img.save(b, "PNG", optimize=True)
