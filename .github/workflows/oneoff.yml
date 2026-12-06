@@ -1,0 +1,23 @@
+name: Run a one-off script
+on:
+  workflow_dispatch:
+    inputs:
+      script: { description: "python file to run, e.g. lazio.py", default: "lazio.py" }
+      args: { description: "extra arguments, e.g. --dry-run", default: "" }
+permissions:
+  contents: write
+jobs:
+  run:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+        run: python "${{ inputs.script }}" ${{ inputs.args }}
