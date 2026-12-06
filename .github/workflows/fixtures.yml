@@ -73,7 +73,7 @@ jobs:
           fi
           if [ -n "$REST" ] && [ "$DRY" != "true" ]; then
             gh workflow run fixtures.yml --repo "$GITHUB_REPOSITORY" --ref main \
-              -f leagues="$REST" -f delay_minutes=$NEXT_DELAY -f dry_run=false -f force="$FORCE"
+              -f leagues="$REST" -f delay_minutes=$NEXT_DELAY -f dry_run=false -f force="$FORCE" -f mode="$MODE"
           fi
       - name: Publish preview picture (dry run only)
         if: ${{ inputs.dry_run == 'true' }}
