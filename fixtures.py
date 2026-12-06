@@ -179,9 +179,18 @@ def render(lg, ms, mw=None, results=False, progress=False):
                 d.text((z(x), cy), name, font=F("ExtraBold", z(s)), fill=WHITE, anchor=anc)
             tt = m["score"] if m.get("score") else ("TBC" if m["tbd"] else m["t"].astimezone(tz).strftime("%H:%M"))
             played = bool(m.get("score"))  # finished game: gold box with the score; still to play: dark box with the time
-            d.rounded_rectangle([WW // 2 - z(66), cy - z(RH * 0.27), WW // 2 + z(66), cy + z(RH * 0.27)], z(12),
-                                fill=GOLD if played else (25, 12, 70), outline=GOLD, width=z(3))
-            d.text((WW // 2, cy + z(1)), tt, font=F("ExtraBold", z(tf)), fill=(20, 10, 40) if played else GOLD, anchor="mm")
+            if played:  # big, bold score in a white box so it reads clearly on a phone
+                hs, as_ = [x.strip() for x in tt.split("-")]
+                bw, bh = 92, RH * 0.40
+                d.rounded_rectangle([WW // 2 - z(bw), cy - z(bh), WW // 2 + z(bw), cy + z(bh)], z(14), fill=WHITE, outline=GOLD, width=z(4))
+                sf = min(60, RH * 0.66)
+                d.text((WW // 2 - z(46), cy + z(2)), hs, font=F("ExtraBold", z(sf)), fill=(20, 10, 40), anchor="mm")
+                d.text((WW // 2, cy + z(2)), "-", font=F("ExtraBold", z(sf * 0.8)), fill=(120, 80, 200), anchor="mm")
+                d.text((WW // 2 + z(46), cy + z(2)), as_, font=F("ExtraBold", z(sf)), fill=(20, 10, 40), anchor="mm")
+            else:
+                d.rounded_rectangle([WW // 2 - z(66), cy - z(RH * 0.27), WW // 2 + z(66), cy + z(RH * 0.27)], z(12),
+                                    fill=(25, 12, 70), outline=GOLD, width=z(3))
+                d.text((WW // 2, cy + z(1)), tt, font=F("ExtraBold", z(tf)), fill=GOLD, anchor="mm")
             y += RH
         y += GAPD / 2
     d.rectangle([0, HH - z(STRIP), WW, HH], fill=(10, 6, 40))
