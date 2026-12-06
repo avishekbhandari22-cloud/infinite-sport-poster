@@ -6,3 +6,4 @@
 2026-W49 ita.1
 2026-W49 ksa.1
 2026-W49 esp.1 progress Sun
+2026-W49 ger.1 progress Sun
