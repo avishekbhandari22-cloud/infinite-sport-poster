@@ -87,8 +87,28 @@ def render_madrid(rm, ath, barca, madrid):
         lerp_fill(im, (968, ry0 + 4, 1074, ry1 - 4)); d = ImageDraw.Draw(im)
         centre(d, 1021, cy, str(row["pts"]), F("ExtraBold", 74), (255, 255, 255))
     gap = barca["pts"] - madrid["pts"]
-    lerp_fill(im, (372, 1212, 468, 1334)); d = ImageDraw.Draw(im)
-    centre(d, 420, 1268, str(gap), F("ExtraBold", 118), (210, 20, 20))
+    if rm > ath and gap > 0:  # the picture's own headline fits: just change the number
+        lerp_fill(im, (372, 1212, 468, 1334)); d = ImageDraw.Draw(im)
+        centre(d, 420, 1268, str(gap), F("ExtraBold", 118), (210, 20, 20))
+        return im
+    # any other result: replace the headline with one that matches what happened
+    H0 = 926; ov = Image.new("RGBA", (im.size[0], im.size[1] - H0 + 24), (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
+    for y in range(ov.size[1]):
+        od.line([(0, y), (im.size[0], y)], fill=(6, 14, 48, int(255 * y / 24) if y < 24 else 255))
+    base = im.convert("RGBA"); base.alpha_composite(ov, (0, H0 - 24)); im = base.convert("RGB"); d = ImageDraw.Draw(im)
+    for y in range(H0 + 60, im.size[1]):
+        k = (y - H0 - 60) / (im.size[1] - H0 - 60); d.line([(0, y), (im.size[0], y)], fill=(6, int(14 + 20 * k), int(48 + 60 * k)))
+    Y, Wh = (255, 214, 0), (255, 255, 255)
+    pts = lambda n: f"{n} POINT{'S' if n != 1 else ''}"
+    if gap > 0 and rm == ath:
+        l1, l2, l3 = [("REAL MADRID ", Wh)], [("DROP POINTS!", Y)], [("NOW ", Wh), (pts(gap) + " ", Y), ("BEHIND BARCELONA", Wh)]
+    elif gap > 0:
+        l1, l2, l3 = [("BARCELONA ", Wh)], [("PULL AWAY!", Y)], [("REAL MADRID NOW ", Wh), (pts(gap) + " ", Y), ("BEHIND", Wh)]
+    elif gap == 0:
+        l1, l2, l3 = [("LEVEL ", Y), ("ON POINTS!", Wh)], [("MADRID CATCH ", Wh), ("BARCELONA!", Y)], [("THE TITLE RACE IS ON", Wh)]
+    else:
+        l1, l2, l3 = [("REAL MADRID ", Wh)], [("GO TOP!", Y)], [(pts(-gap) + " ", Y), ("CLEAR OF BARCELONA", Wh)]
+    italic_line(im, 1010, l1, 120); italic_line(im, 1125, l2, 120); italic_line(im, 1265, l3, 72)
     return im
 
 
@@ -218,13 +238,12 @@ def do_madrid(dry, pre_mp):
         print("table not updated with the Madrid result yet"); return False
     gap = barca["pts"] - madrid["pts"]
     rm, ath = sc["Real Madrid"], sc["Athletic"]
-    if gap <= 0:
-        print(f"Madrid not behind Barcelona (gap {gap}) - headline would be wrong, NOT posting"); return True
     im = render_madrid(rm, ath, barca, madrid)
     res = "win" if rm > ath else ("draw" if rm == ath else "defeat")
     cap = (f"⚪ FULL TIME: Athletic Club {ath}-{rm} Real Madrid\n\n"
            f"{'A big win' if res == 'win' else ('Points dropped' if res == 'draw' else 'A painful defeat')} for Madrid - "
-           f"now {gap} point{'s' if gap != 1 else ''} behind leaders Barcelona ({madrid['pts']} vs {barca['pts']}).\n\n"
+           + (f"now {gap} point{'s' if gap != 1 else ''} behind leaders Barcelona" if gap > 0 else ("level on points with Barcelona" if gap == 0 else f"now {-gap} point{'s' if gap != -1 else ''} clear of Barcelona"))
+           + f" ({madrid['pts']} vs {barca['pts']}).\n\n"
            f"Can Real Madrid catch Barcelona? 👇\n#RealMadrid #LaLiga #InfiniteSport")
     post("madrid", im, cap, [f"⚪ Athletic {ath}-{rm} Real Madrid · Barça {barca['pts']} - Madrid {madrid['pts']}. ¿Puede el Madrid alcanzar al Barça? 👇",
                              f"⚪ Athletic {ath}-{rm} Real Madrid. Real Madrid Barcelona'yı yakalayabilir mi? 👇"], dry)
