@@ -167,8 +167,8 @@ def render(lg, ms, mw=None, results=False, progress=False):
         # bright gold date bar across the card width
         # centred yellow date tab, so it stands out from the purple background
         d.rounded_rectangle([z(190), z(y + 6), WW - z(190), z(y + DH - 2)], z(22), fill=(0, 0, 0))
-        d.rounded_rectangle([z(190), z(y + 2), WW - z(190), z(y + DH - 4)], z(22), fill=(255, 210, 30), outline=(255, 245, 190), width=z(3))
-        d.text((WW // 2, z(y + DH / 2) + z(1)), k.strftime("%A %d %B").upper(), font=F("ExtraBold", z(34)), fill=(20, 10, 40), anchor="mm")
+        d.rounded_rectangle([z(190), z(y + 2), WW - z(190), z(y + DH - 4)], z(22), fill=(255, 224, 40), outline=(255, 255, 255), width=z(5))
+        d.text((WW // 2, z(y + DH / 2) + z(1)), k.strftime("%A %d %B").upper(), font=F("ExtraBold", z(38)), fill=(10, 4, 30), anchor="mm")
         y += DH + GAPD / 2
         for m in lst:
             box = Image.new("RGBA", (WW, HH), (0, 0, 0, 0)); bd = ImageDraw.Draw(box)
