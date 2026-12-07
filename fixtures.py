@@ -242,7 +242,7 @@ def texts(lg, ms, results=False, progress=False, mw=None):
         cap += f"\n\nWhich result surprised you most? 👇\n{HASH[lg]} #InfiniteSport"
         trw = f"{mw}. hafta" if mw else "bu hafta"
         com = [("tr", f"⚽ {name} {trw}: {len(done)} maç oynandı" + (f", {len(left)} maç kaldı" if left else "") +
-                ". En çok hangi sonuç sizi şaşırttı? 👇")]
+                ". En çok hangi sonuç sizi şaşırttı? 👇")] if lg == "tur.1" else []
         loc = sp.LOCAL_LANG.get(lg)
         PROG = {"es": "⚽ {lg}: {d} partidos jugados{l}. ¿Qué resultado te sorprendió más? 👇",
                 "it": "⚽ {lg}: {d} partite giocate{l}. Quale risultato ti ha sorpreso di più? 👇",
@@ -257,14 +257,14 @@ def texts(lg, ms, results=False, progress=False, mw=None):
     if results:
         lines = "\n".join(f"{m['h']} {m['score']} {m['a']}" for m in ms)
         cap = (f"⚽ {name} results\n\n{lines}\n\nWhich result surprised you most? 👇\n{HASH[lg]} #InfiniteSport")
-        return cap, [("tr", f"⚽ {name} sonuçları: {len(ms)} maç oynandı. En çok hangi sonuç sizi şaşırttı? 👇")]
+        return cap, [("tr", f"⚽ {name} sonuçları: {len(ms)} maç oynandı. En çok hangi sonuç sizi şaşırttı? 👇")] if lg == "tur.1" else []
     bm = big_match(lg, ms)
     d1 = ms[0]["t"].astimezone(tz).strftime("%d %b"); d2 = ms[-1]["t"].astimezone(tz).strftime("%d %b")
     bt = bm["t"].astimezone(tz).strftime("%a %H:%M")
     cap = (f"📅 {name} matchweek fixtures\n\n{len(ms)} games from {d1} to {d2} (kick-off times in {zone}).\n"
            f"🔥 Game of the week: {bm['h']} vs {bm['a']} ({bt})\n\n"
            f"Who are you backing {'this week' if lg == UCL else 'this weekend'}? Drop your predictions 👇\n{HASH[lg]} #InfiniteSport")
-    langs = [l for l in (sp.LOCAL_LANG.get(lg), "tr") if l]
+    langs = [l for l in (sp.LOCAL_LANG.get(lg),) if l]
     langs = list(dict.fromkeys(langs))
     com = [(l, LOC[l].format(lg=LGNAME.get(l, {}).get(lg, name), n=len(ms), h=bm["h"], a=bm["a"])) for l in langs]
     return cap, com
