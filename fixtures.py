@@ -162,7 +162,7 @@ def render(lg, ms, mw=None, results=False, progress=False):
     DH, GAPD = ((44, 6) if lg == UCL else (48, 6)); n = len(ms)
     RH = min(110, (Y1 - Y0 - (DH + GAPD) * len(days)) / n)
     y = Y0
-    lr = min(46, RH * 0.46); nf = min(58, RH * 0.58) - 1; tf = min(40, RH * 0.40)
+    lr = min(46, RH * 0.46); nf = (min(58, RH * 0.72) if lg == UCL else min(58, RH * 0.58) - 1); tf = min(40, RH * 0.40)
     for k, lst in days:
         # bright gold date bar across the card width
         # centred yellow date tab, so it stands out from the purple background
