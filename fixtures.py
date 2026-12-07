@@ -71,9 +71,16 @@ def progress_round(lg, now):
     ms.sort(key=lambda m: m["t"], reverse=True)
     seen_t, rnd = set(), []
     for m in ms:
-        if m["h"] in seen_t or m["a"] in seen_t:
-            continue
-        if rnd and rnd[0]["t"] - m["t"] > dt.timedelta(days=5):
+        clash = [r for r in rnd if {r["h"], r["a"]} & {m["h"], m["a"]}]
+        if clash:
+            # a finished game beats a not-yet-played game of the same team that belongs to the NEXT round
+            if m["score"] is not None and all(r["score"] is None for r in clash):
+                for r in clash:
+                    rnd.remove(r)
+                seen_t = {x for r in rnd for x in (r["h"], r["a"])}
+            else:
+                continue
+        if rnd and max(r["t"] for r in rnd) - m["t"] > dt.timedelta(days=5):
             break
         seen_t.update((m["h"], m["a"])); rnd.append(m)
     rnd.sort(key=lambda m: m["t"])
