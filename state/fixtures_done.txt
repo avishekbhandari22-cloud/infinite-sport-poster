@@ -18,3 +18,4 @@
 2026-W50 fra.1 progress Mon
 2026-W50 ita.1 progress Mon
 2026-W50 eng.1 progress Mon
+2026-W50 tur.1 progress Mon
