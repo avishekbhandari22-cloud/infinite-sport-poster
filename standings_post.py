@@ -525,7 +525,7 @@ def make_comments(lg, groups):
     out = [("en", _comment(lg, rows, "en"))]
     if lg in LOCAL_LANG:
         out.append((LOCAL_LANG[lg], _comment(lg, rows, LOCAL_LANG[lg])))
-    if LOCAL_LANG.get(lg) != "tr" and "tr" in PH:  # Amisha (4 Dec 2026): one Turkish comment on every post
+    if False and LOCAL_LANG.get(lg) != "tr" and "tr" in PH:  # Amisha (4 Dec 2026): one Turkish comment on every post
         try:
             out.append(("tr", _comment(lg, rows, "tr")))
         except Exception:
