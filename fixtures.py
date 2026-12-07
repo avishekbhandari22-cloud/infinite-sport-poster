@@ -152,14 +152,14 @@ def render(lg, ms, mw=None, results=False, progress=False):
     for y in range(by0, by1):
         k = (y - by0) / (by1 - by0); d.line([(z(230) - z(35) * k, y), (z(850) + z(35) * k, y)], fill=grad((255, 236, 90), (240, 180, 0), k))
     d.text((WW // 2, (by0 + by1) // 2 + z(2)), banner, font=F("ExtraBold", z(52)), fill=(15, 10, 25), anchor="mm")
-    d.text((WW // 2, z(196)), (f"DATES IN {zone.upper()}" if results else f"KICK-OFF TIMES: {zone.upper()}"), font=F("ExtraBold", z(30)), fill=(215, 205, 255), anchor="mm")
+    d.text((WW // 2, z(188 if lg == UCL else 196)), (f"DATES IN {zone.upper()}" if results else f"KICK-OFF TIMES: {zone.upper()}"), font=F("ExtraBold", z(30)), fill=(215, 205, 255), anchor="mm")
     days = []
     for m in ms:
         k = m["t"].astimezone(tz).date()
         if not days or days[-1][0] != k: days.append((k, []))
         days[-1][1].append(m)
-    Y0, Y1 = 222, H - STRIP - 8
-    DH, GAPD = 48, 6; n = len(ms)
+    Y0, Y1 = (206 if lg == UCL else 222), H - STRIP - 8
+    DH, GAPD = ((44, 6) if lg == UCL else (48, 6)); n = len(ms)
     RH = min(110, (Y1 - Y0 - (DH + GAPD) * len(days)) / n)
     y = Y0
     lr = min(46, RH * 0.46); nf = min(58, RH * 0.58) - 1; tf = min(40, RH * 0.40)
@@ -172,7 +172,7 @@ def render(lg, ms, mw=None, results=False, progress=False):
         y += DH + GAPD / 2
         for m in lst:
             box = Image.new("RGBA", (WW, HH), (0, 0, 0, 0)); bd = ImageDraw.Draw(box)
-            bd.rounded_rectangle([z(30), z(y + 3), WW - z(30), z(y + RH - 3)], z(18), fill=(10, 6, 38, 240), outline=(150, 110, 240, 255), width=z(2))
+            bd.rounded_rectangle([z(30), z(y + (4 if lg == UCL else 3)), WW - z(30), z(y + RH - (4 if lg == UCL else 3))], z(18), fill=(10, 6, 38, 240), outline=(150, 110, 240, 255), width=z(2))
             im.alpha_composite(box); d = ImageDraw.Draw(im); cy = z(y + RH / 2)
             for (x, logo, name) in ((90, m["hl"], m["h"]), (W - 90, m["al"], m["a"])):
                 lg_im = sp.fetch_logo(logo, 400) if logo else None
@@ -201,7 +201,7 @@ def render(lg, ms, mw=None, results=False, progress=False):
             y += RH
         y += GAPD / 2
     d.rectangle([0, HH - z(STRIP), WW, HH], fill=(10, 6, 40))
-    d.text((WW // 2, HH - z(STRIP) // 2), "FOLLOW INFINITE SPORT FOR MORE UPDATES", font=F("ExtraBold", z(26)), fill=GOLD, anchor="mm")
+    d.text((WW // 2, HH - z(STRIP) // 2), ("WHICH TEAM WILL ULTIMATELY WIN THE CHAMPIONS LEAGUE?" if lg == UCL else "FOLLOW INFINITE SPORT FOR MORE UPDATES"), font=F("ExtraBold", z(26)), fill=GOLD, anchor="mm")
     return im.convert("RGB")
 
 
