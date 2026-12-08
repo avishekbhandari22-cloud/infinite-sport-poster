@@ -21,3 +21,4 @@
 2026-W50 tur.1 progress Mon
 2026-W50 ksa.1 progress Mon
 2026-W50 uefa.champions
+2026-W50 uefa.champions table
