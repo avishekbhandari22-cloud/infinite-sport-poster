@@ -42,5 +42,16 @@
    "hours": "36",
    "rest_only": "false"
   }
+ },
+ {
+  "at": "2026-12-09T09:00:00+05:45",
+  "workflow": "fixtures.yml",
+  "note": "UCL matchweek results so far poster",
+  "inputs": {
+   "leagues": "uefa.champions",
+   "mode": "progress",
+   "force": "true",
+   "dry_run": "false"
+  }
  }
 ]
