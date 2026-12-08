@@ -31,5 +31,16 @@
    "force": "true",
    "dry_run": "false"
   }
+ },
+ {
+  "at": "2026-12-09T10:00:00+05:45",
+  "workflow": "cups.yml",
+  "note": "AFC Champions League Elite table, Al Nassr win",
+  "inputs": {
+   "comp": "afc.champions",
+   "dry_run": "false",
+   "hours": "36",
+   "rest_only": "false"
+  }
  }
 ]
