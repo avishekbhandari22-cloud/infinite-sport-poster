@@ -111,7 +111,86 @@ def initials(d, cx, cy, name, size):
     d.text((cx, cy), t, font=F("ExtraBold", int(size * 0.7)), fill=(40, 20, 90), anchor="mm")
 
 
-def render_standings(lg, rows, fetch=None, stats=None, start=1, title=None, zones=None, labels=None):
+
+HERO_B = 556  # table starts below the match banner
+
+
+def short_name(n):
+    t = (n or "").replace(".", ". ").split()
+    t = [x for x in " ".join(t).split()]
+    if not t: return ""
+    if t[-1].lower().rstrip(".") in ("jr", "junior", "j\u00fanior"):
+        return ("Vini" if t[0].lower().startswith("vin") else t[0]) + " Jr."
+    if len(t) >= 3 and t[-2].lower() in ("van", "de", "da", "di", "dos", "del", "von", "ter", "ten", "el", "al", "le", "la"):
+        return " ".join(t[-2:])
+    return t[-1]
+
+
+def scorer_lines(goals, tid, hid, aid):
+    """goals: dicts with tid, player, own, pen, minute -> up to 4 'Name 12' 67'' lines for the team that scored."""
+    by = {}
+    for g in goals:
+        t = str(g.get("tid", ""))
+        if g.get("own"):  # an own goal counts for the other side
+            t = aid if t == hid else hid
+        if t != tid: continue
+        nm = short_name(g.get("player", "")) or "Own goal"
+        m = (g.get("minute") or "").replace("\u2019", "'")
+        tag = (" (OG)" if g.get("own") else "") + (" (P)" if g.get("pen") else "")
+        by.setdefault(nm, []).append(m + tag if m else tag.strip())
+    return [f"{nm} " + ", ".join(x for x in ms if x) for nm, ms in by.items()][:4]
+
+
+def draw_hero(im, hero, fetch):
+    """Match banner for the table post: both badges, big score, FULL TIME pill, scorers under each side."""
+    d = ImageDraw.Draw(im)
+    # brand row
+    ecx, ecy, er = 70, 56, 38
+    elogo = fetch(LEAGUE_LOGO.format(id=2), 300) if fetch else None
+    if elogo is not None: put_logo(im, ecx, ecy, er, elogo, 58, 3)
+    else: d.ellipse([ecx - er, ecy - er, ecx + er, ecy + er], fill=WHITE); ball(d, ecx, ecy, 26)
+    d = ImageDraw.Draw(im)
+    d.line([(124, 22), (124, 90)], fill=WHITE, width=4)
+    d.text((146, 58), "Champions League", font=PF(50), fill=WHITE, anchor="lm")
+    infinity(d, 880, 56, 18, GOLD, 6)
+    d.text((914, 42), "INFINITE", font=F("ExtraBold", 28), fill=WHITE, anchor="lm"); d.text((914, 70), "SPORT", font=F("ExtraBold", 28), fill=GOLD, anchor="lm")
+    # badges + score
+    lcx, rcx, cy, R = 190, 890, 232, 92
+    for cx, key in ((lcx, "hlogo"), (rcx, "alogo")):
+        lg_ = fetch(hero.get(key), 300) if (fetch and hero.get(key)) else None
+        put_logo(im, cx, cy, R, lg_, R * 1.5, 4)
+    d = ImageDraw.Draw(im)
+    for cx, key, nm in ((lcx, "hlogo", hero["home"]), (rcx, "alogo", hero["away"])):
+        if not hero.get(key) or fetch is None or fetch(hero.get(key), 300) is None:
+            initials(d, cx, cy, nm, R * 1.5)
+    sc = f"{hero['hs']} - {hero['as_']}"
+    d.text((W // 2, cy - 4), sc, font=F("ExtraBold", 170), fill=WHITE, anchor="mm", stroke_width=3, stroke_fill=(20, 10, 70))
+    # FULL TIME pill
+    d.rounded_rectangle([W // 2 - 110, cy + 72, W // 2 + 110, cy + 122], 25, fill=GOLD)
+    d.text((W // 2, cy + 98), hero.get("status", "FULL TIME"), font=F("ExtraBold", 40), fill=(15, 10, 25), anchor="mm")
+    # team name ribbons
+    for cx, nm, col in ((lcx, hero["home"], (205, 25, 50)), (rcx, hero["away"], (30, 95, 230))):
+        ry0, ry1 = 340, 392
+        d.rounded_rectangle([cx - 165, ry0, cx + 165, ry1], 12, fill=col)
+        sz = 46
+        while d.textlength(nm, font=F("ExtraBold", sz)) > 310 and sz > 20: sz -= 2
+        d.text((cx, (ry0 + ry1) // 2 + 1), nm, font=F("ExtraBold", sz), fill=WHITE, anchor="mm")
+    # scorers
+    for cx, lines in ((lcx, hero.get("hgoals", [])), (rcx, hero.get("agoals", []))):
+        for i, t in enumerate(lines[:4]):
+            sz = 32
+            while d.textlength("\u26bd " + t, font=F("Bold", sz)) > 340 and sz > 16: sz -= 1
+            d.text((cx, 420 + i * 32), t, font=F("Bold", sz), fill=WHITE, anchor="mm")
+    d.line([(W // 2, 410), (W // 2, 520)], fill=(120, 100, 220), width=2)
+    # LEAGUE TABLE ribbon
+    by0, by1 = 504, 552
+    for y in range(by0, by1):
+        k = (y - by0) / (by1 - by0); c = grad((255, 236, 90), (240, 180, 0), k)
+        d.line([(230 - 30 * k, y), (850 + 30 * k, y)], fill=c)
+    d.text((W // 2, (by0 + by1) // 2 + 2), "LEAGUE TABLE", font=F("ExtraBold", 46), fill=(15, 10, 25), anchor="mm")
+
+
+def render_standings(lg, rows, fetch=None, stats=None, start=1, title=None, zones=None, labels=None, hero=None):
     """start: number of the first row (19 for the second half of a 36-team table); title overrides the header text."""
     st = STYLE[lg]; z = dict(zones or st["zones"]); n = len(rows)
     names = []
@@ -119,30 +198,33 @@ def render_standings(lg, rows, fetch=None, stats=None, start=1, title=None, zone
         nm = r.get("full") or r["team"]
         names.append(ALIAS.get(nm, nm))
     im = background().convert("RGBA"); d = ImageDraw.Draw(im)
-    # ---- header: emblem far left, league name on ONE line, brand mark right
-    ecx, ecy, er = 86, 62, 46
-    elogo = fetch(LEAGUE_LOGO.format(id=st["emblem"]), 300) if fetch else None
-    if elogo is not None:
-        put_logo(im, ecx, ecy, er, elogo, 70, 3)
+    if hero:
+        draw_hero(im, hero, fetch); d = ImageDraw.Draw(im)
     else:
-        d.ellipse([ecx - er, ecy - er, ecx + er, ecy + er], fill=(255, 255, 255), outline=(170, 120, 255), width=3); ball(d, ecx, ecy, 32)
-    d = ImageDraw.Draw(im)
-    d.line([(150, 22), (150, 102)], fill=WHITE, width=4)
-    title = title or " ".join(st["lines"]); sz = 66
-    while d.textlength(title, font=PF(sz)) > 640 and sz > 30: sz -= 2
-    d.text((172, 66), title, font=PF(sz), fill=WHITE, anchor="lm")
-    infinity(d, 872, 60, 20, GOLD, 6)
-    d.text((910, 46), "INFINITE", font=F("ExtraBold", 30), fill=WHITE, anchor="lm"); d.text((910, 76), "SPORT", font=F("ExtraBold", 30), fill=GOLD, anchor="lm")
-    # ---- STANDINGS ribbon directly under the title
-    by0, by1 = 116, 168
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).polygon([(230, by0 + 6), (850, by0 + 6), (885, by1 + 6), (195, by1 + 6)], fill=(0, 0, 0, 150))
-    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6))); d = ImageDraw.Draw(im)
-    for y in range(by0, by1):
-        k = (y - by0) / (by1 - by0); c = grad((255, 236, 90), (240, 180, 0), k)
-        d.line([(230 - 35 * k, y), (850 + 35 * k, y)], fill=c)
-    d.text((W // 2, (by0 + by1) // 2 + 2), "STANDINGS", font=F("ExtraBold", 54), fill=(15, 10, 25), anchor="mm")
+        # ---- header: emblem far left, league name on ONE line, brand mark right
+        ecx, ecy, er = 86, 62, 46
+        elogo = fetch(LEAGUE_LOGO.format(id=st["emblem"]), 300) if fetch else None
+        if elogo is not None:
+            put_logo(im, ecx, ecy, er, elogo, 70, 3)
+        else:
+            d.ellipse([ecx - er, ecy - er, ecx + er, ecy + er], fill=(255, 255, 255), outline=(170, 120, 255), width=3); ball(d, ecx, ecy, 32)
+        d = ImageDraw.Draw(im)
+        d.line([(150, 22), (150, 102)], fill=WHITE, width=4)
+        title = title or " ".join(st["lines"]); sz = 66
+        while d.textlength(title, font=PF(sz)) > 640 and sz > 30: sz -= 2
+        d.text((172, 66), title, font=PF(sz), fill=WHITE, anchor="lm")
+        infinity(d, 872, 60, 20, GOLD, 6)
+        d.text((910, 46), "INFINITE", font=F("ExtraBold", 30), fill=WHITE, anchor="lm"); d.text((910, 76), "SPORT", font=F("ExtraBold", 30), fill=GOLD, anchor="lm")
+        # ---- STANDINGS ribbon directly under the title
+        by0, by1 = 116, 168
+        sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).polygon([(230, by0 + 6), (850, by0 + 6), (885, by1 + 6), (195, by1 + 6)], fill=(0, 0, 0, 150))
+        im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6))); d = ImageDraw.Draw(im)
+        for y in range(by0, by1):
+            k = (y - by0) / (by1 - by0); c = grad((255, 236, 90), (240, 180, 0), k)
+            d.line([(230 - 35 * k, y), (850 + 35 * k, y)], fill=c)
+        d.text((W // 2, (by0 + by1) // 2 + 2), "STANDINGS", font=F("ExtraBold", 54), fill=(15, 10, 25), anchor="mm")
     # ---- table: fills everything down to the bottom strip
-    TX0, TX1, TY0 = 30, W - 30, 178; HH = 46
+    TX0, TX1, TY0 = 30, W - 30, (HERO_B + 6 if hero else 178); HH = 46
     avail = (H - STRIP - 6) - TY0 - HH - 8; RH = avail // n; TY1 = TY0 + HH + RH * n + 8
     tb = Image.new("RGBA", (W, H), (0, 0, 0, 0)); td = ImageDraw.Draw(tb)
     td.rounded_rectangle([TX0, TY0, TX1, TY1], 18, fill=(8, 10, 30, 225), outline=(120, 90, 220, 255), width=2)
