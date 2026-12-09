@@ -163,10 +163,12 @@ def hero_bg(im, fetch):
     big = fetch(LEAGUE_LOGO.format(id=2), 600) if fetch else None
     bl = Image.new("RGBA", (W, Hh), (0, 0, 0, 0))
     if big is not None:
-        e = big.convert("RGBA"); k = 560 / max(e.width, e.height)
+        e = trim(big).convert("RGBA"); e = e.crop((0, 0, e.width, int(e.height * 0.66)))  # the star-ball only, not the wording
+        k = 440 / max(e.width, e.height)
         e = e.resize((int(e.width * k), int(e.height * k)), Image.LANCZOS)
-        a = e.getchannel("A").point(lambda v: int(v * 0.30)); e.putalpha(a)
-        bl.alpha_composite(e, (W // 2 - e.width // 2, 262 - e.height // 2))
+        a = e.getchannel("A").point(lambda v: int(v * 0.20))
+        e = Image.new("RGBA", e.size, (190, 215, 255, 0)); e.putalpha(a)  # light-blue ghost, not the dark original
+        bl.alpha_composite(e, (W // 2 - e.width // 2, 240 - e.height // 2))
     else:
         bdr = ImageDraw.Draw(bl)
         for r, wd in ((250, 10), (200, 4), (120, 6)):
