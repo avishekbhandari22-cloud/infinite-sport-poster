@@ -243,19 +243,13 @@ def build(comp, now, hours):
         rows = groups[0]["rows"]
         z, lab = zones_from_notes(rows, notes, stadium.STYLE[comp]["zones"])
         hero = find_hero(comp, results, rows, now)
+        hero_item = None
         if hero:
-            # Dec 2026: banner of the featured match (score + scorers) over the top 10; places 11-36 go in the pinned comment
-            pics = [stadium.render_standings(comp, rows[:10], sp.fetch_logo, start=1, title="Champions League", zones=z, labels=lab, hero=hero)]
-            rest = stadium.render_standings(comp, rows[10:], sp.fetch_logo, start=11, title="Champions League", zones=z, labels=lab) if len(rows) > 10 else None
-            lines = [hero["line"], ""]
-            others = [m for m in results if m["ev"] != hero["ev"]]
-            if others:
-                lines += results_block(comp, rows, others, 4) + [""]
-            lines += ["\U0001F4CA " + " ".join(table_lines(comp, rows, z))]
-            item = dict(caption="\n".join(lines), pngs=[sp.to_png(p) for p in pics], pics=pics, results=results)
-            if rest is not None:
-                item["rest"] = rest
-            return item
+            # Dec 2026: a SECOND post with a banner of the featured match (score + scorers) over the top 10; 11-36 in its comment
+            hp = [stadium.render_standings(comp, rows[:10], sp.fetch_logo, start=1, title="Champions League", zones=z, labels=lab, hero=hero)]
+            hrest = stadium.render_standings(comp, rows[10:], sp.fetch_logo, start=11, title="Champions League", zones=z, labels=lab) if len(rows) > 10 else None
+            hl = [hero["line"], "", "\U0001F4CA " + " ".join(table_lines(comp, rows, z))]
+            hero_item = dict(caption="\n".join(hl), pngs=[sp.to_png(p) for p in hp], pics=hp, rest=hrest)
         # one picture: the top 18 of the league phase (Amisha: "only 18, no need for the others")
         pics = [stadium.render_standings(comp, rows[:18], sp.fetch_logo, start=1, title="Champions League", zones=z, labels=lab)]
         # places 19-36 go in a pinned comment under the post
@@ -268,6 +262,8 @@ def build(comp, now, hours):
     item = dict(caption=cap, pngs=[sp.to_png(p) for p in pics], pics=pics, results=results)
     if comp == "uefa.champions" and rest is not None:
         item["rest"] = rest
+    if comp == "uefa.champions" and hero_item:
+        item["hero"] = hero_item
     return item
 
 
@@ -287,6 +283,11 @@ def main():
     if item.get("rest") is not None:
         item["rest"].save(f"out/{a.comp}_19-36.png")
     print(item["caption"])
+    hi = item.get("hero")
+    if hi:
+        hi["pics"][0].save(f"out/{a.comp}_hero.png")
+        open(f"out/{a.comp}_hero_caption.txt", "w").write(hi["caption"])
+        print("--- hero post ---\n" + hi["caption"])
     if a.dry_run:
         return
     page, token = os.environ["FB_PAGE_ID"], os.environ["FB_PAGE_TOKEN"]
@@ -314,6 +315,21 @@ def main():
             comment_rest(page, token, post_id, sp.to_png(item["rest"]))
         except Exception as e:
             print(f"rest-of-table comment failed: {e}", file=sys.stderr)
+    if hi and not a.rest_only:  # second post: the featured-match banner + top 10
+        time.sleep(60)
+        try:
+            r2 = sp.fb_post_photo(page, token, hi["pngs"][0], hi["caption"])
+            pid2 = r2.get("post_id") or r2.get("id")
+            print(f"[{a.comp}] hero posted {pid2}")
+            try:
+                sp.fb_like(pid2, token)
+            except Exception as e:
+                print(f"like failed: {e}", file=sys.stderr)
+            if hi.get("rest") is not None:
+                time.sleep(5)
+                comment_rest(page, token, pid2, sp.to_png(hi["rest"]))
+        except Exception as e:
+            print(f"hero post failed: {e}", file=sys.stderr)
 
 
 if __name__ == "__main__":
