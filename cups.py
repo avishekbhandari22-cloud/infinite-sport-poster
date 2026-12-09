@@ -54,6 +54,46 @@ def zones_from_notes(rows, notes, default):
     return z, lab
 
 
+def find_hero(comp, results, rows, now):
+    """state/hero.json: {"uefa.champions": {"teams": ["Arsenal", "Real Madrid"], "until": "2026-12-11"}} -> banner data for that match."""
+    try:
+        cfg = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "state", "hero.json"))).get(comp)
+    except Exception:
+        return None
+    if not cfg or now.strftime("%Y-%m-%d") > cfg.get("until", "9999"):
+        return None
+    t1, t2 = [t.lower() for t in cfg["teams"]]
+    m = next((m for m in results if (t1 in m["home"].lower() and t2 in m["away"].lower()) or (t2 in m["home"].lower() and t1 in m["away"].lower())), None)
+    if not m:
+        return None
+    goals = m.get("goals") or []
+    if not goals and (m["hs"] or m["as_"]):
+        try:  # fall back to the match summary (key events)
+            js = sp.http_json(f"https://site.api.espn.com/apis/site/v2/sports/soccer/{comp}/summary?event={m['ev']}", tries=2)
+            for k in js.get("keyEvents", []) or []:
+                if not k.get("scoringPlay"):
+                    continue
+                ty = (k.get("type") or {}).get("text", "").lower()
+                ath = ((k.get("participants") or [{}])[0].get("athlete") or {})
+                goals.append(dict(tid=str((k.get("team") or {}).get("id", "")), player=ath.get("displayName", ""), own="own" in ty,
+                                  pen="penalty" in ty, minute=(k.get("clock") or {}).get("displayValue", "")))
+        except Exception:
+            pass
+    hg = stadium.scorer_lines(goals, m["hid"], m["hid"], m["aid"])
+    ag = stadium.scorer_lines(goals, m["aid"], m["hid"], m["aid"])
+    logo = "https://a.espncdn.com/i/teamlogos/soccer/500/{}.png"
+    byid = {r["tid"]: r.get("logo") for r in rows}
+    verb = "beat" if m["hs"] > m["as_"] else "lost to" if m["hs"] < m["as_"] else "drew with"
+    sc = f"{m['home']} {m['hs']}-{m['as_']} {m['away']}"
+    gl = ""
+    if hg or ag:
+        gl = " Goals: " + "; ".join(x for x in (", ".join(hg), ", ".join(ag)) if x) + "."
+    line = f"\U0001F525 Full time: {sc}.{gl}"
+    return dict(ev=m["ev"], home=m["home"], away=m["away"], hs=m["hs"], as_=m["as_"], hid=m["hid"], aid=m["aid"],
+                hlogo=byid.get(m["hid"]) or logo.format(m["hid"]), alogo=byid.get(m["aid"]) or logo.format(m["aid"]),
+                hgoals=hg, agoals=ag, status="FULL TIME", line=line)
+
+
 def ordinal(n):
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
@@ -202,6 +242,20 @@ def build(comp, now, hours):
     else:
         rows = groups[0]["rows"]
         z, lab = zones_from_notes(rows, notes, stadium.STYLE[comp]["zones"])
+        hero = find_hero(comp, results, rows, now)
+        if hero:
+            # Dec 2026: banner of the featured match (score + scorers) over the top 10; places 11-36 go in the pinned comment
+            pics = [stadium.render_standings(comp, rows[:10], sp.fetch_logo, start=1, title="Champions League", zones=z, labels=lab, hero=hero)]
+            rest = stadium.render_standings(comp, rows[10:], sp.fetch_logo, start=11, title="Champions League", zones=z, labels=lab) if len(rows) > 10 else None
+            lines = [hero["line"], ""]
+            others = [m for m in results if m["ev"] != hero["ev"]]
+            if others:
+                lines += results_block(comp, rows, others, 4) + [""]
+            lines += ["\U0001F4CA " + " ".join(table_lines(comp, rows, z))]
+            item = dict(caption="\n".join(lines), pngs=[sp.to_png(p) for p in pics], pics=pics, results=results)
+            if rest is not None:
+                item["rest"] = rest
+            return item
         # one picture: the top 18 of the league phase (Amisha: "only 18, no need for the others")
         pics = [stadium.render_standings(comp, rows[:18], sp.fetch_logo, start=1, title="Champions League", zones=z, labels=lab)]
         # places 19-36 go in a pinned comment under the post
