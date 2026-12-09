@@ -141,8 +141,46 @@ def scorer_lines(goals, tid, hid, aid):
     return [f"{nm} " + ", ".join(x for x in ms if x) for nm, ms in by.items()][:4]
 
 
+def hero_bg(im, fetch):
+    """Champions League look for the match banner: electric-blue night sky, light rays, bokeh, big faint star-ball badge, gold corner flashes."""
+    import random
+    Hh = HERO_B + 6
+    lay = Image.new("RGBA", (W, Hh), (0, 0, 0, 255)); ld = ImageDraw.Draw(lay)
+    for y in range(Hh):
+        k = y / Hh
+        c = grad((6, 14, 76), (24, 66, 196), k / 0.55) if k < 0.55 else grad((24, 66, 196), (8, 18, 92), (k - 0.55) / 0.45)
+        ld.line([(0, y), (W, y)], fill=c + (255,))
+    ry = Image.new("RGBA", (W, Hh), (0, 0, 0, 0)); rd = ImageDraw.Draw(ry)
+    for x0, xs in ((90, (-420, -160, 120, 380)), (990, (-380, -120, 160, 420))):
+        for dx in xs:
+            rd.polygon([(x0, 0), (x0 + dx - 45, Hh), (x0 + dx + 45, Hh)], fill=(120, 170, 255, 34))
+    lay.alpha_composite(ry.filter(ImageFilter.GaussianBlur(14)))
+    bk = Image.new("RGBA", (W, Hh), (0, 0, 0, 0)); bd = ImageDraw.Draw(bk); rnd = random.Random(7)
+    for _ in range(34):
+        x, y, r = rnd.randint(0, W), rnd.randint(0, Hh), rnd.randint(5, 22)
+        bd.ellipse([x - r, y - r, x + r, y + r], fill=(170, 210, 255, rnd.randint(25, 70)))
+    lay.alpha_composite(bk.filter(ImageFilter.GaussianBlur(3)))
+    big = fetch(LEAGUE_LOGO.format(id=2), 600) if fetch else None
+    bl = Image.new("RGBA", (W, Hh), (0, 0, 0, 0))
+    if big is not None:
+        e = big.convert("RGBA"); k = 560 / max(e.width, e.height)
+        e = e.resize((int(e.width * k), int(e.height * k)), Image.LANCZOS)
+        a = e.getchannel("A").point(lambda v: int(v * 0.30)); e.putalpha(a)
+        bl.alpha_composite(e, (W // 2 - e.width // 2, 262 - e.height // 2))
+    else:
+        bdr = ImageDraw.Draw(bl)
+        for r, wd in ((250, 10), (200, 4), (120, 6)):
+            bdr.ellipse([W // 2 - r, 262 - r, W // 2 + r, 262 + r], outline=(200, 225, 255, 70), width=wd)
+    lay.alpha_composite(bl)
+    gl = Image.new("RGBA", (W, Hh), (0, 0, 0, 0)); gd = ImageDraw.Draw(gl)
+    gd.polygon([(0, 480), (90, 480), (0, 545)], fill=GOLD + (235,)); gd.polygon([(W, 480), (W - 90, 545), (W, 545)], fill=GOLD + (235,))
+    lay.alpha_composite(gl)
+    im.alpha_composite(lay, (0, 0))
+
+
 def draw_hero(im, hero, fetch):
     """Match banner for the table post: both badges, big score, FULL TIME pill, scorers under each side."""
+    hero_bg(im, fetch)
     d = ImageDraw.Draw(im)
     # brand row
     ecx, ecy, er = 70, 56, 38
