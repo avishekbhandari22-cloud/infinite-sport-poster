@@ -186,14 +186,14 @@ def render(lg, ms, mw=None, results=False, progress=False):
                 d.text((z(x), cy), name, font=F("ExtraBold", z(s)), fill=WHITE, anchor=anc)
             tt = m["score"] if m.get("score") else ("TBC" if m["tbd"] else m["t"].astimezone(tz).strftime("%H:%M"))
             played = bool(m.get("score"))  # finished game: gold box with the score; still to play: dark box with the time
-            if played:  # big, bold score in a white box so it reads clearly on a phone
+            if played:  # Dec 2026 (v2): wide gold box, very big heavy black digits, so the score reads at a glance on a phone
                 hs, as_ = [x.strip() for x in tt.split("-")]
-                bw, bh = 106, RH * 0.46
+                bw, bh = 128, RH * 0.47
                 d.rounded_rectangle([WW // 2 - z(bw), cy - z(bh), WW // 2 + z(bw), cy + z(bh)], z(14), fill=(255, 224, 40), outline=WHITE, width=z(5))
-                sf = min(70, RH * 0.80)
-                d.text((WW // 2 - z(54), cy + z(2)), hs, font=F("ExtraBold", z(sf)), fill=(0, 0, 0), anchor="mm")
-                d.text((WW // 2, cy + z(2)), "-", font=F("ExtraBold", z(sf * 0.8)), fill=(90, 40, 160), anchor="mm")
-                d.text((WW // 2 + z(54), cy + z(2)), as_, font=F("ExtraBold", z(sf)), fill=(0, 0, 0), anchor="mm")
+                sf = min(80, RH * 0.88)
+                for xx, tx in ((WW // 2 - z(66), hs), (WW // 2 + z(66), as_)):
+                    d.text((xx, cy + z(2)), tx, font=F("ExtraBold", z(sf)), fill=(0, 0, 0), anchor="mm", stroke_width=z(1), stroke_fill=(0, 0, 0))
+                d.text((WW // 2, cy + z(2)), "-", font=F("ExtraBold", z(sf * 0.8)), fill=(70, 20, 140), anchor="mm", stroke_width=z(1), stroke_fill=(70, 20, 140))
             else:
                 d.rounded_rectangle([WW // 2 - z(66), cy - z(RH * 0.27), WW // 2 + z(66), cy + z(RH * 0.27)], z(12),
                                     fill=(25, 12, 70), outline=GOLD, width=z(3))
