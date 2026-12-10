@@ -100,6 +100,9 @@ jobs:
                         (0, 360, "mon-progress", {"mode": "progress"}),                               # Mon 06:00 matchweek so far
                         (0, 840, "mon-ucl", {"leagues": "uefa.champions"}),                          # Mon 14:00 Champions League fixtures
                         (3, 315, "thu-ucl", {"leagues": "uefa.champions", "mode": ucl_after})]       # Thu 05:15 UCL table / results
+              if f.date() < dt.date(2027, 1, 29):   # Dec 2026 (Amisha): Europa + Conference League tables after the Thursday games (league phase only)
+                  weekly += [(4, 250, "fri-uel", {"leagues": "uefa.europa", "mode": "table"}),           # Fri 04:10 Europa League table
+                             (4, 280, "fri-uecl", {"leagues": "uefa.europa.conf", "mode": "table"})]     # Fri 04:40 Conference League table
               for wd, hm, name, inputs in weekly:
                   if f.weekday() == wd and f.hour * 60 + f.minute >= hm and (f.date(), name) not in fired:
                       fired.add((f.date(), name))
