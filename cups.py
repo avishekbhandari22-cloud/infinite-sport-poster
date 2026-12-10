@@ -11,7 +11,9 @@ import argparse, datetime as dt, io, json, os, sys, time, urllib.parse, urllib.r
 import standings_post as sp
 import stadium
 
-NAME = {"uefa.champions": "Champions League", "afc.champions": "AFC Champions League Elite"}
+NAME = {"uefa.champions": "Champions League", "uefa.europa": "Europa League", "uefa.europa.conf": "Conference League",
+        "afc.champions": "AFC Champions League Elite"}
+UEFA = ("uefa.champions", "uefa.europa", "uefa.europa.conf")  # 36-team league phase, same look and 18 + 18 split
 
 
 # ----------------------------------------------------------------- data
@@ -246,23 +248,23 @@ def build(comp, now, hours):
         hero_item = None
         if hero:
             # Dec 2026: a SECOND post with a banner of the featured match (score + scorers) over the top 10; 11-36 in its comment
-            hp = [stadium.render_standings(comp, rows[:10], sp.fetch_logo, start=1, title="Champions League", zones=z, labels=lab, hero=hero)]
-            hrest = stadium.render_standings(comp, rows[10:], sp.fetch_logo, start=11, title="Champions League", zones=z, labels=lab) if len(rows) > 10 else None
+            hp = [stadium.render_standings(comp, rows[:10], sp.fetch_logo, start=1, title=NAME[comp], zones=z, labels=lab, hero=hero)]
+            hrest = stadium.render_standings(comp, rows[10:], sp.fetch_logo, start=11, title=NAME[comp], zones=z, labels=lab) if len(rows) > 10 else None
             hl = [hero["line"], "", "\U0001F4CA " + " ".join(table_lines(comp, rows, z))]
             hero_item = dict(caption="\n".join(hl), pngs=[sp.to_png(p) for p in hp], pics=hp, rest=hrest)
         # one picture: the top 18 of the league phase (Amisha: "only 18, no need for the others")
-        pics = [stadium.render_standings(comp, rows[:18], sp.fetch_logo, start=1, title="Champions League", zones=z, labels=lab)]
+        pics = [stadium.render_standings(comp, rows[:18], sp.fetch_logo, start=1, title=NAME[comp], zones=z, labels=lab)]
         # places 19-36 go in a pinned comment under the post
-        rest = stadium.render_standings(comp, rows[18:], sp.fetch_logo, start=19, title="Champions League", zones=z, labels=lab) if len(rows) > 18 else None
+        rest = stadium.render_standings(comp, rows[18:], sp.fetch_logo, start=19, title=NAME[comp], zones=z, labels=lab) if len(rows) > 18 else None
         lines = []
         if results:
             lines += results_block(comp, rows, results, 5) + [""]
         lines += ["\U0001F4CA " + " ".join(table_lines(comp, rows, z))]
         cap = "\n".join(lines)
     item = dict(caption=cap, pngs=[sp.to_png(p) for p in pics], pics=pics, results=results)
-    if comp == "uefa.champions" and rest is not None:
+    if comp in UEFA and rest is not None:
         item["rest"] = rest
-    if comp == "uefa.champions" and hero_item:
+    if comp in UEFA and hero_item:
         item["hero"] = hero_item
     return item
 
