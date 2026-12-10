@@ -28,3 +28,4 @@
 2026-W50 uefa.europa table
 2026-W50 uefa.europa table
 2026-W50 uefa.europa.conf table
+2026-W50 uefa.europa.conf table
