@@ -36,6 +36,10 @@ STYLE = {
     # cups (posted by cups.py)
     "uefa.champions": dict(lines=["Champions", "League"], zones=dict(ucl=8, uel=24, conf=0, po=None, rel=25),
                            labels=dict(ucl="Round of 16", uel="Knockout play-off", rel="Eliminated"), emblem=2),
+    "uefa.europa": dict(lines=["Europa", "League"], zones=dict(ucl=8, uel=24, conf=0, po=None, rel=25),
+                        labels=dict(ucl="Round of 16", uel="Knockout play-off", rel="Eliminated"), emblem=2310),
+    "uefa.europa.conf": dict(lines=["Conference", "League"], zones=dict(ucl=8, uel=24, conf=0, po=None, rel=25),
+                             labels=dict(ucl="Round of 16", uel="Knockout play-off", rel="Eliminated"), emblem=20296),
     "afc.champions": dict(lines=["AFC Champions", "League Elite"], zones=dict(ucl=8, uel=0, conf=0, po=None, rel=None),
                           labels=dict(ucl="Round of 16"), emblem=2283),
 }
