@@ -25,3 +25,4 @@
 2026-W50 uefa.champions progress Wed
 2026-W50 uefa.champions table
 2026-W50 uefa.champions progress Thu
+2026-W50 uefa.europa table
