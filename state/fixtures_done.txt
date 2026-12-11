@@ -30,3 +30,4 @@
 2026-W50 uefa.europa.conf table
 2026-W50 uefa.europa.conf table
 2026-W50 esp.1
+2026-W50 ger.1
