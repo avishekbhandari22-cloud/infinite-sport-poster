@@ -10,8 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FD = os.path.join(HERE, "fonts") + os.sep
 GOLDY = (255, 236, 0)
 ORANGE = dict(acc=(255, 150, 40), hi=(168, 84, 8), c1=(10, 6, 4), c2=(52, 26, 6), ray=(70, 36, 8), hue=0.075)
-TEAL = dict(acc=(40, 205, 200), hi=(12, 120, 125), c1=(3, 10, 14), c2=(6, 44, 54), ray=(10, 70, 80), hue=0.5)
-GREEN = dict(acc=(70, 215, 105), hi=(24, 130, 60), c1=(3, 10, 6), c2=(8, 46, 24), ray=(12, 76, 40), hue=0.33)
+RED = dict(acc=(240, 40, 50), hi=(200, 20, 34), c1=(8, 3, 6), c2=(60, 6, 14), ray=(110, 12, 22))
+PURPLE = dict(acc=(120, 70, 255), hi=(88, 40, 190), c1=(8, 6, 40), c2=(28, 12, 88), ray=(70, 24, 150), hue=0.76)
 CFG = {
     "eng.1": dict(title=["Premier League"], style="up", sw=300, sep=318, tx=352, ty=[108], sy=192, tag="MORE THAN A LEAGUE", name="PREMIER LEAGUE",
                   panel=(256, 246, 1054, 1262), cols=(306, 392, 452, 790, 893, 995),
@@ -19,9 +19,9 @@ CFG = {
     "tur.1": dict(title=["TURKISH", "SÜPER LIG"], style="it", sw=372, sep=416, tx=464, ty=[70, 150], sy=219, tag="DAHA FAZLASI İÇİN", name="TRENDYOL SÜPER LİG",
                   panel=(344, 272, 1064, 1242), cols=(398, 481, 535, 802, 895, 1001), **ORANGE),
     "esp.1": dict(title=["LALIGA"], style="it", sw=340, sep=368, tx=424, ty=[92], sy=190, tag="MORE THAN A LEAGUE", name="LALIGA",
-                  panel=(329, 247, 1064, 1239), cols=(384, 462, 517, 802, 897, 1001), **TEAL),
+                  panel=(329, 247, 1064, 1239), cols=(384, 462, 517, 802, 897, 1001), **PURPLE),
     "ger.1": dict(title=["BUNDESLIGA"], style="it", sw=335, sep=358, tx=395, ty=[101], sy=183, tag="MORE THAN FOOTBALL", name="BUNDESLIGA",
-                  panel=(299, 258, 1056, 1239), cols=(346, 424, 481, 795, 893, 996), **GREEN),
+                  panel=(299, 258, 1056, 1239), cols=(346, 424, 481, 795, 893, 996), **RED),
 }
 ALIAS = {"Manchester City": "Man City", "Manchester United": "Man United", "Wolverhampton Wanderers": "Wolves",
          "Brighton & Hove Albion": "Brighton", "Tottenham Hotspur": "Tottenham", "AFC Bournemouth": "Bournemouth",
@@ -49,19 +49,26 @@ def background(lg, cfg):
         ad.polygon([(x0, H), (x0 + w, H), (x0 + w - 160, H - 160), (x0 - 160, H - 160)], fill=tuple(v // 2 for v in cfg["ray"]))
     im = ImageChops.add(im, ac.filter(ImageFilter.GaussianBlur(4)))
     im = im.convert("RGBA")
-    try:
-        import poster_bg
-        raw = poster_bg.BG.get(lg)
-    except Exception:
-        raw = None
-    if not raw: return None
-    st = Image.open(io.BytesIO(base64.b64decode(raw))).convert("RGB").resize((cfg["sw"], H), Image.BICUBIC)
-    st = st.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2))
+    p = os.path.join(HERE, "strips", lg + ".jpg")  # HD trophy photo (Dec 2026)
+    if os.path.exists(p): data = open(p, "rb").read()
+    else:
+        try:
+            import poster_bg
+            raw = poster_bg.BG.get(lg)
+        except Exception:
+            raw = None
+        if not raw: return None
+        data = base64.b64decode(raw)
+    st = Image.open(io.BytesIO(data)).convert("RGB")
+    if st.size != (cfg["sw"], H): st = st.resize((cfg["sw"], H), Image.LANCZOS)
     if cfg.get("hue"):  # move only the red pixels of the photo to this league's colour (gold/silver trophy stays)
         sh = int(cfg["hue"] * 256); hh, ss, vv = st.convert("HSV").split()
         lut = [(i + sh) % 256 if (i < 14 or i > 238) else i for i in range(256)]
         hh = Image.composite(hh.point(lut), hh, ss.point([255 if i > 70 else 0 for i in range(256)]))
         st = Image.merge("HSV", (hh, ss, vv)).convert("RGB")
+    top = st.crop((0, 0, st.width, 250))
+    st = ImageEnhance.Brightness(st.filter(ImageFilter.GaussianBlur(1.5))).enhance(0.42)
+    st.paste(top, (0, 0), Image.linear_gradient("L").rotate(180).resize((st.width, 250)).point(lambda v: min(255, v * 3)))
     st = st.convert("RGBA")
     m = Image.new("L", st.size, 255); md = ImageDraw.Draw(m)
     for x in range(st.width - 40, st.width): md.line([(x, 0), (x, H)], fill=int(255 * (st.width - x) / 40))
@@ -99,18 +106,29 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
     while sx + 24 + d.textlength(mt, font=mf) > 1062 and mf.size > 28: mf = F("Poppins-Bold.ttf", mf.size - 2)
     d.text((sx + 24, sy), mt, font=mf, fill=GOLDY, anchor="lm")
     # ---- panel
-    X0, Y0, X1, Y1 = cfg["panel"]
+    _, Y0, _, _ = cfg["panel"]; X0, X1, Y1 = 120, 1056, 1282
+    cfg = dict(cfg, cols=(X0 + 52, X0 + 132, X0 + 182, X1 - 280, X1 - 172, X1 - 64))
     pn = Image.new("RGBA", (W, H), (0, 0, 0, 0)); pd = ImageDraw.Draw(pn)
-    pd.rounded_rectangle([X0, Y0, X1, Y1], 20, fill=(5, 5, 22, 246), outline=cfg["acc"] + (255,), width=3)
-    im.alpha_composite(pn.filter(ImageFilter.GaussianBlur(8))); im.alpha_composite(pn); d = ImageDraw.Draw(im)
+    gl = Image.new("RGBA", (W, H), (0, 0, 0, 0)); gd_ = ImageDraw.Draw(gl)
+    gd_.rounded_rectangle([X0 - 4, Y0 - 4, X1 + 4, Y1 + 4], 24, outline=cfg["acc"] + (255,), width=14)
+    im.alpha_composite(gl.filter(ImageFilter.GaussianBlur(16)))  # coloured glow around the table
+    pd.rounded_rectangle([X0, Y0, X1, Y1], 20, fill=(6, 6, 14, 250))
+    im.alpha_composite(pn); d = ImageDraw.Draw(im)
     cpos, clogo, cname, cP, cGD, cPTS = cfg["cols"]
     HH = 62; ry0 = Y0 + HH; RH = (Y1 - 6 - ry0) / n
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
+    od.rounded_rectangle([X0, Y0, X1, Y0 + HH], 20, fill=cfg["hi"] + (255,)); od.rectangle([X0, Y0 + HH - 20, X1, Y0 + HH], fill=cfg["hi"] + (255,))
+    for i in range(n):
+        if i % 2: od.rectangle([X0 + 3, int(ry0 + i * RH), X1 - 3, int(ry0 + (i + 1) * RH)], fill=(255, 255, 255, 14))
+    od.rectangle([cfg["cols"][5] - 52, ry0, cfg["cols"][5] + 52, Y1 - 8], fill=(255, 220, 0, 22))  # points column band
+    im.alpha_composite(ov); d = ImageDraw.Draw(im)
+    bd = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(bd).rounded_rectangle([X0, Y0, X1, Y1], 20, outline=cfg["acc"] + (255,), width=4)
+    im.alpha_composite(bd); d = ImageDraw.Draw(im)
     hf = F("Poppins-Bold.ttf", 30); hy = Y0 + HH // 2
     d.text((cpos, hy), "#", font=hf, fill=(255, 255, 255), anchor="mm"); d.text((cname + 8, hy), "Club", font=hf, fill=(255, 255, 255), anchor="lm")
     d.text((cP, hy), "P", font=hf, fill=(255, 255, 255), anchor="mm"); d.text((cGD, hy), "GD", font=hf, fill=(255, 255, 255), anchor="mm")
-    d.text((cPTS, hy), "Pts", font=F("Poppins-Bold.ttf", 32), fill=GOLDY, anchor="mm")
-    d.line([(X0 + 14, Y0 + HH), (X1 - 14, Y0 + HH)], fill=cfg["acc"], width=2)
-    nsz = max(24, min(36, int(RH * 0.70))); numf = F("Poppins-Bold.ttf", nsz); lr = RH * 0.40
+    d.text((cPTS, hy), "Pts", font=F("Poppins-Bold.ttf", 34), fill=GOLDY, anchor="mm")
+    nsz = max(26, min(40, int(RH * 0.76))); numf = F("Poppins-Bold.ttf", nsz); lr = RH * 0.40
     namew = cP - 46 - cname
     nm = [SHORT.get(t, t) for t in (ALIAS.get(r.get("full") or r["team"], r.get("full") or r["team"]) for r in rows)]
     ufs = nsz
@@ -119,9 +137,9 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
         y = ry0 + i * RH; cy = int(y + RH / 2)
         if i == 0:
             hl = Image.new("RGBA", (W, H), (0, 0, 0, 0)); hd = ImageDraw.Draw(hl)
-            for k in range(int(RH)): hd.line([(X0 + 3, int(y) + k), (X1 - 3, int(y) + k)], fill=cfg["hi"] + (235,))
+            for k in range(int(RH)): hd.line([(X0 + 3, int(y) + k), (X1 - 3, int(y) + k)], fill=S.grad(cfg["acc"], cfg["hi"], k / RH) + (255,))
             im.alpha_composite(hl); d = ImageDraw.Draw(im)
-        elif i: d.line([(X0 + 14, int(y)), (X1 - 14, int(y))], fill=(80, 70, 110), width=1)
+        elif i: d.line([(X0 + 14, int(y)), (X1 - 14, int(y))], fill=(60, 60, 78), width=1)
         name = r.get("full") or r["team"]; name = ALIAS.get(name, name); name = SHORT.get(name, name)
         logo = fetch(r.get("logo"), 120) if (fetch and r.get("logo")) else None
         d.text((cpos, cy), str(i + 1), font=numf, fill=(255, 255, 255), anchor="mm")
