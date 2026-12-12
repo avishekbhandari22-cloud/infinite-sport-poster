@@ -24,7 +24,7 @@ LEAGUE_TZ = {
 ORDER = list(LEAGUE_TZ)
 STATE = "state/posted.json"
 LAST = "state/last_post.txt"          # time of the last real post: league posts are spaced 1 hour apart
-MIN_GAP = dt.timedelta(hours=1)
+MIN_GAP = dt.timedelta(seconds=30)  # Amisha (12 Dec 2026): no 1-hour wait, post each league as soon as it is ready
 SETTLE = dt.timedelta(hours=2, minutes=5)    # last kickoff -> table safe to read
 TOO_OLD = dt.timedelta(hours=20)            # never post a day that finished long ago
 STALE_PRE = dt.timedelta(hours=4)           # a "not started" match this far past kickoff = postponed
