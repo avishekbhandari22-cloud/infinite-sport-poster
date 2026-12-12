@@ -58,11 +58,10 @@ def background(lg, cfg):
     st = Image.open(io.BytesIO(base64.b64decode(raw))).convert("RGB").resize((cfg["sw"], H), Image.BICUBIC)
     st = st.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2))
     if cfg.get("hue"):  # move only the red pixels of the photo to this league's colour (gold/silver trophy stays)
-        import numpy as np
-        hv = np.array(st.convert("HSV")).astype(np.int16); h = hv[..., 0]
-        m = ((h < 14) | (h > 238)) & (hv[..., 1] > 70)
-        h[m] = (h[m] + int(cfg["hue"] * 256)) % 256; hv[..., 0] = h
-        st = Image.fromarray(hv.astype(np.uint8), "HSV").convert("RGB")
+        sh = int(cfg["hue"] * 256); hh, ss, vv = st.convert("HSV").split()
+        lut = [(i + sh) % 256 if (i < 14 or i > 238) else i for i in range(256)]
+        hh = Image.composite(hh.point(lut), hh, ss.point([255 if i > 70 else 0 for i in range(256)]))
+        st = Image.merge("HSV", (hh, ss, vv)).convert("RGB")
     st = st.convert("RGBA")
     m = Image.new("L", st.size, 255); md = ImageDraw.Draw(m)
     for x in range(st.width - 40, st.width): md.line([(x, 0), (x, H)], fill=int(255 * (st.width - x) / 40))
