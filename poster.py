@@ -1,125 +1,135 @@
-"""Poster format (Dec 2026): league logo + big title, season | matchweek, one clean table (#, club, P, GD, Pts)
-over a stadium-night background with the league's trophy on the left. Used for the four big leagues."""
-import io, base64, random
-from PIL import Image, ImageDraw, ImageFilter, ImageChops
+"""Poster-style league table (Dec 2026): the league's trophy photo strip on the left, big title + season | matchweek on top,
+one clean table panel (# / club / P / GD / Pts) with live data. Backgrounds/strips live in poster_bg.py (one per league).
+render_poster(lg, rows, fetch, season, matchweek) -> RGB 1080x1350, or None if the league has no strip yet."""
+import base64, io, os, re, random
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 import stadium as S
-W, H = S.W, S.H
-F, PF = S.F, S.PF
-LEAGUES = {
-    "eng.1": dict(title="Premier League", base=((8, 6, 40), (26, 12, 84)), acc=(120, 60, 230), hi=(70, 28, 160), ray=(70, 20, 150)),
-    "esp.1": dict(title="La Liga", base=((8, 10, 40), (24, 22, 80)), acc=(255, 110, 60), hi=(150, 50, 40), ray=(190, 60, 40)),
-    "ger.1": dict(title="Bundesliga", base=((22, 6, 14), (70, 12, 24)), acc=(230, 40, 50), hi=(140, 20, 34), ray=(170, 20, 34)),
-    "tur.1": dict(title="Süper Lig", base=((26, 6, 12), (80, 10, 22)), acc=(235, 40, 55), hi=(150, 18, 34), ray=(190, 20, 40)),
+
+W, H = 1080, 1350
+HERE = os.path.dirname(os.path.abspath(__file__))
+FD = os.path.join(HERE, "fonts") + os.sep
+GOLDY = (255, 236, 0)
+RED = dict(acc=(255, 55, 55), hi=(165, 22, 32), c1=(6, 4, 10), c2=(58, 8, 16), ray=(120, 14, 24))
+CFG = {
+    "eng.1": dict(title=["Premier League"], style="up", sw=300, sep=318, tx=352, ty=[108], sy=192, tag="MORE THAN A LEAGUE", name="PREMIER LEAGUE",
+                  panel=(256, 246, 1054, 1262), cols=(306, 392, 452, 790, 893, 995),
+                  acc=(120, 70, 255), hi=(88, 40, 190), c1=(8, 6, 40), c2=(28, 12, 88), ray=(70, 24, 150)),
+    "tur.1": dict(title=["TURKISH", "SÜPER LIG"], style="it", sw=372, sep=416, tx=464, ty=[70, 150], sy=219, tag="DAHA FAZLASI İÇİN", name="TRENDYOL SÜPER LİG",
+                  panel=(344, 272, 1064, 1242), cols=(398, 481, 535, 802, 895, 1001), **RED),
+    "esp.1": dict(title=["LALIGA"], style="it", sw=340, sep=368, tx=424, ty=[92], sy=190, tag="MORE THAN A LEAGUE", name="LALIGA",
+                  panel=(329, 247, 1064, 1239), cols=(384, 462, 517, 802, 897, 1001), **RED),
+    "ger.1": dict(title=["BUNDESLIGA"], style="it", sw=335, sep=358, tx=395, ty=[101], sy=183, tag="MORE THAN FOOTBALL", name="BUNDESLIGA",
+                  panel=(299, 258, 1056, 1239), cols=(346, 424, 481, 795, 893, 996), **RED),
 }
-SEASON = "2026-27"
-YEL = (255, 235, 0)
+ALIAS = {"Manchester City": "Man City", "Manchester United": "Man United", "Wolverhampton Wanderers": "Wolves",
+         "Brighton & Hove Albion": "Brighton", "Tottenham Hotspur": "Tottenham", "AFC Bournemouth": "Bournemouth",
+         "Nottingham Forest": "Nottm Forest", "Borussia Mönchengladbach": "Borussia M'gladbach", "Atlético Madrid": "Atlético Madrid"}
+
+
+def F(name, s): return ImageFont.truetype(FD + name, s)
 
 
 def background(lg, cfg):
     im = Image.new("RGB", (W, H)); d = ImageDraw.Draw(im)
-    c1, c2 = cfg["base"]
-    for y in range(H):
-        k = y / H; d.line([(0, y), (W, y)], fill=S.grad(c1, c2, min(1, k * 1.1)))
-    rnd = random.Random(3); bk = Image.new("RGB", (W, H)); bd = ImageDraw.Draw(bk)
-    for _ in range(55):
-        x, y, r = rnd.randint(0, W), rnd.randint(0, H * 2 // 3), rnd.randint(4, 18); c = rnd.randint(22, 60)
-        bd.ellipse([x - r, y - r, x + r, y + r], fill=(c, c // 2 + 8, c + 22))
+    for y in range(H): d.line([(0, y), (W, y)], fill=S.grad(cfg["c1"], cfg["c2"], min(1, y / H * 1.15)))
+    rnd = random.Random(5); bk = Image.new("RGB", (W, H)); bd = ImageDraw.Draw(bk)
+    for _ in range(60):
+        x, y, r = rnd.randint(0, W), rnd.randint(0, H * 2 // 3), rnd.randint(4, 20); c = rnd.randint(18, 52)
+        bd.ellipse([x - r, y - r, x + r, y + r], fill=(c, c // 2, c))
     im = ImageChops.add(im, bk.filter(ImageFilter.GaussianBlur(4)))
     ac = Image.new("RGB", (W, H)); ad = ImageDraw.Draw(ac)
-    for x0, w in ((780, 40), (860, 26), (930, 60)):
-        ad.polygon([(x0, 0), (x0 + w, 0), (x0 + w - 170, 170), (x0 - 170, 170)], fill=cfg["ray"])
-    im = ImageChops.add(im, ac.filter(ImageFilter.GaussianBlur(3)))
+    for x0, w in ((820, 38), (900, 24), (960, 56)):
+        ad.polygon([(x0, 0), (x0 + w, 0), (x0 + w - 190, 190), (x0 - 190, 190)], fill=cfg["ray"])
+    for x0, w in ((850, 40), (950, 26)):
+        ad.polygon([(x0, H), (x0 + w, H), (x0 + w - 160, H - 160), (x0 - 160, H - 160)], fill=tuple(v // 2 for v in cfg["ray"]))
+    im = ImageChops.add(im, ac.filter(ImageFilter.GaussianBlur(4)))
+    im = im.convert("RGBA")
     try:
-        from poster_assets import TROPHY
-        if lg in TROPHY:
-            st = Image.open(io.BytesIO(base64.b64decode(TROPHY[lg]))).convert("RGB")
-            st = st.resize((250, int(st.height * 250 / st.width)), Image.LANCZOS)
-            m = Image.new("L", st.size, 255); md = ImageDraw.Draw(m)
-            for x in range(st.width - 60, st.width): md.line([(x, 0), (x, st.height)], fill=int(255 * (st.width - x) / 60))
-            for y in range(0, 80): md.line([(0, y), (st.width, y)], fill=min(255, int(255 * y / 80)))
-            im.paste(st, (0, H - st.height), m)
+        import poster_bg
+        raw = poster_bg.BG.get(lg)
     except Exception:
-        pass
-    return im.convert("RGBA")
+        raw = None
+    if not raw: return None
+    st = Image.open(io.BytesIO(base64.b64decode(raw))).convert("RGB").resize((cfg["sw"], H), Image.BICUBIC)
+    st = st.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2)).convert("RGBA")
+    m = Image.new("L", st.size, 255); md = ImageDraw.Draw(m)
+    for x in range(st.width - 40, st.width): md.line([(x, 0), (x, H)], fill=int(255 * (st.width - x) / 40))
+    im.paste(st, (0, 0), m)
+    return im
 
 
-def paste_fit(im, logo, cx, cy, box):
-    lg = S.trim(logo).convert("RGBA") if hasattr(S, "trim") else logo.convert("RGBA")
-    k = box / max(lg.width, lg.height)
-    lg = lg.resize((max(1, int(lg.width * k)), max(1, int(lg.height * k))), Image.LANCZOS)
-    im.alpha_composite(lg, (int(cx - lg.width / 2), int(cy - lg.height / 2)))
+def season_text(season, now=None):
+    m = re.search(r"(20\d\d)\D{1,3}(\d\d)", season or "")
+    if m: return f"{m.group(1)}-{m.group(2)}"
+    import datetime as dt
+    n = now or dt.datetime.now(); y = n.year if n.month >= 7 else n.year - 1
+    return f"{y}-{(y + 1) % 100:02d}"
 
 
-def is_dark(logo):
-    px = [p for p in logo.convert("RGBA").resize((40, 40)).getdata() if p[3] > 120]
-    return bool(px) and sum(0.3 * p[0] + 0.6 * p[1] + 0.1 * p[2] for p in px) / len(px) < 110
-
-
-def render(lg, rows, fetch=None, matchweek=None, stats=None):
-    cfg = LEAGUES[lg]; st = S.STYLE[lg]
-    im = background(lg, cfg); d = ImageDraw.Draw(im)
-    n = len(rows)
-    mw = matchweek or max(r["mp"] for r in rows)
+def render_poster(lg, rows, fetch, season="", matchweek=None):
+    cfg = CFG.get(lg)
+    if not cfg or not rows: return None
+    im = background(lg, cfg)
+    if im is None: return None
+    d = ImageDraw.Draw(im); n = len(rows); mw = matchweek or max(r["mp"] for r in rows)
     # ---- header
-    elogo = fetch(S.LEAGUE_LOGO.format(id=st["emblem"]), 400) if fetch else None
-    if elogo is not None:
-        if is_dark(elogo):
-            d.ellipse([50, 40, 230, 220], fill=(255, 255, 255)); paste_fit(im, elogo, 140, 130, 130)
-        else:
-            paste_fit(im, elogo, 140, 130, 180)
-    else:
-        d.ellipse([50, 40, 230, 220], fill=(255, 255, 255)); S.ball(d, 140, 130, 60)
-    d = ImageDraw.Draw(im)
-    d.line([(262, 52), (262, 208)], fill=(255, 255, 255), width=3)
-    title = cfg["title"]; sz = 108
-    while d.textlength(title, font=PF(sz)) > 760 and sz > 40: sz -= 2
-    d.text((296, 108), title, font=PF(sz), fill=(255, 255, 255), anchor="lm")
-    f1 = F("ExtraBold", 54); f2 = F("ExtraBold", 60)
-    d.text((296, 190), SEASON.replace("-", " - "), font=f1, fill=(255, 255, 255), anchor="lm")
-    sx = 296 + d.textlength(SEASON.replace("-", " - "), font=f1) + 26
-    d.line([(sx, 160), (sx, 218)], fill=(255, 255, 255), width=3)
-    d.text((sx + 26, 190), f"Matchweek {mw}", font=f2, fill=YEL, anchor="lm")
-    # ---- table
-    X0, X1, Y0, Y1 = 262, 1058, 252, 1302
-    tb = Image.new("RGBA", (W, H), (0, 0, 0, 0)); td = ImageDraw.Draw(tb)
-    td.rounded_rectangle([X0, Y0, X1, Y1], 20, fill=(6, 8, 30, 215), outline=cfg["acc"] + (255,), width=3)
-    glow = tb.filter(ImageFilter.GaussianBlur(8)); im.alpha_composite(glow); im.alpha_composite(tb); d = ImageDraw.Draw(im)
-    HH = 62; ry0 = Y0 + HH + 6
-    RH = (Y1 - 8 - ry0) // n
-    cols = dict(pos=304, P=776, GD=884, PTS=990)
-    hf = F("Bold", 36)
-    for k, lbl in (("pos", "#"), ("P", "P"), ("GD", "GD")): d.text((cols[k], Y0 + HH // 2 + 4), lbl, font=hf, fill=(235, 235, 255), anchor="mm")
-    d.text((cols["PTS"], Y0 + HH // 2 + 4), "Pts", font=F("ExtraBold", 40), fill=YEL, anchor="mm")
-    d.text((420, Y0 + HH // 2 + 4), "Club", font=hf, fill=(235, 235, 255), anchor="lm")
-    got = 0
-    nsz = max(26, min(40, int(RH * 0.72)))
+    d.line([(cfg["sep"], 48), (cfg["sep"], 226)], fill=(255, 255, 255, 235), width=4)
+    tf = (lambda s: F("InterDisplay-BlackItalic.otf", s)) if cfg["style"] == "it" else (lambda s: F("Poppins-Bold.ttf", s))
+    maxw = 1050 - cfg["tx"]
+    for t, ty in zip(cfg["title"], cfg["ty"]):
+        sz = 98 if len(cfg["title"]) > 1 else 112
+        while d.textlength(t, font=tf(sz)) > maxw and sz > 40: sz -= 2
+        d.text((cfg["tx"], ty), t, font=tf(sz), fill=(255, 255, 255), anchor="lm")
+    st = season_text(season); sf = F("Poppins-Bold.ttf", 46); sy = cfg["sy"]
+    d.text((cfg["tx"], sy), st, font=sf, fill=(255, 255, 255), anchor="lm")
+    sx = cfg["tx"] + d.textlength(st, font=sf) + 24
+    d.line([(sx, sy - 24), (sx, sy + 24)], fill=(255, 255, 255), width=3)
+    mt = f"Matchweek {mw}"; mf = F("Poppins-Bold.ttf", 46)
+    while sx + 24 + d.textlength(mt, font=mf) > 1062 and mf.size > 28: mf = F("Poppins-Bold.ttf", mf.size - 2)
+    d.text((sx + 24, sy), mt, font=mf, fill=GOLDY, anchor="lm")
+    # ---- panel
+    X0, Y0, X1, Y1 = cfg["panel"]
+    pn = Image.new("RGBA", (W, H), (0, 0, 0, 0)); pd = ImageDraw.Draw(pn)
+    pd.rounded_rectangle([X0, Y0, X1, Y1], 20, fill=(5, 5, 22, 232), outline=cfg["acc"] + (255,), width=3)
+    im.alpha_composite(pn.filter(ImageFilter.GaussianBlur(8))); im.alpha_composite(pn); d = ImageDraw.Draw(im)
+    cpos, clogo, cname, cP, cGD, cPTS = cfg["cols"]
+    HH = 62; ry0 = Y0 + HH; RH = (Y1 - 6 - ry0) / n
+    hf = F("Poppins-Bold.ttf", 30); hy = Y0 + HH // 2
+    d.text((cpos, hy), "#", font=hf, fill=(255, 255, 255), anchor="mm"); d.text((cname + 8, hy), "Club", font=hf, fill=(255, 255, 255), anchor="lm")
+    d.text((cP, hy), "P", font=hf, fill=(255, 255, 255), anchor="mm"); d.text((cGD, hy), "GD", font=hf, fill=(255, 255, 255), anchor="mm")
+    d.text((cPTS, hy), "Pts", font=F("Poppins-Bold.ttf", 32), fill=GOLDY, anchor="mm")
+    d.line([(X0 + 14, Y0 + HH), (X1 - 14, Y0 + HH)], fill=cfg["acc"], width=2)
+    nsz = max(24, min(36, int(RH * 0.70))); numf = F("Poppins-Bold.ttf", nsz); lr = RH * 0.40
+    namew = cP - 46 - cname
     for i, r in enumerate(rows):
-        y = ry0 + i * RH; cy = y + RH // 2
+        y = ry0 + i * RH; cy = int(y + RH / 2)
         if i == 0:
             hl = Image.new("RGBA", (W, H), (0, 0, 0, 0)); hd = ImageDraw.Draw(hl)
-            for x in range(X0 + 6, X1 - 6):
-                a = 200 - int(90 * abs((x - (X0 + X1) / 2)) / ((X1 - X0) / 2)); hd.line([(x, y), (x, y + RH - 1)], fill=cfg["hi"] + (a,))
+            for k in range(int(RH)): hd.line([(X0 + 3, int(y) + k), (X1 - 3, int(y) + k)], fill=cfg["hi"] + (235,))
             im.alpha_composite(hl); d = ImageDraw.Draw(im)
-            d.line([(X0 + 6, y), (X1 - 6, y)], fill=cfg["acc"], width=2); d.line([(X0 + 6, y + RH - 1), (X1 - 6, y + RH - 1)], fill=cfg["acc"], width=2)
-        elif i: d.line([(X0 + 12, y), (X1 - 12, y)], fill=(70, 70, 120), width=1)
-        name = S.ALIAS.get(r.get("full") or r["team"], r.get("full") or r["team"]) if hasattr(S, "ALIAS") else (r.get("full") or r["team"])
-        d.text((cols["pos"], cy), str(i + 1), font=F("ExtraBold", nsz), fill=(255, 255, 255), anchor="mm")
-        lr = min(RH - 8, 46)
-        logo = fetch(r.get("logo"), 200) if (fetch and r.get("logo")) else None
-        if logo is None or is_dark(logo):
-            d.ellipse([372 - lr / 2 - 3, cy - lr / 2 - 3, 372 + lr / 2 + 3, cy + lr / 2 + 3], fill=(255, 255, 255))
-        if logo is not None: paste_fit(im, logo, 372, cy, lr); got += 1
-        else: S.initials(d, 372, cy, name, lr)
+        elif i: d.line([(X0 + 14, int(y)), (X1 - 14, int(y))], fill=(80, 70, 110), width=1)
+        name = r.get("full") or r["team"]; name = ALIAS.get(name, name)
+        logo = fetch(r.get("logo"), 120) if (fetch and r.get("logo")) else None
+        d.text((cpos, cy), str(i + 1), font=numf, fill=(255, 255, 255), anchor="mm")
+        if logo is not None:
+            e = S.trim(logo); k = min(lr * 2 / e.width, lr * 2 / e.height)
+            e = e.resize((max(1, int(e.width * k)), max(1, int(e.height * k))), Image.LANCZOS)
+            im.alpha_composite(e, (int(clogo - e.width / 2), int(cy - e.height / 2)))
+        else:
+            S.put_logo(im, clogo, cy, lr * 0.9, None, lr, 1); d = ImageDraw.Draw(im); S.initials(d, clogo, cy, name, lr * 1.6)
         d = ImageDraw.Draw(im)
         fs = nsz
-        while d.textlength(name, font=F("Bold", fs)) > 330 and fs > 16: fs -= 1
-        d.text((420, cy), name, font=F("Bold", fs), fill=(255, 255, 255), anchor="lm")
-        gd = r["gd"]
-        d.text((cols["P"], cy), str(r["mp"]), font=F("Bold", nsz), fill=(255, 255, 255), anchor="mm")
-        d.text((cols["GD"], cy), f"{gd:+d}" if gd else "0", font=F("Bold", nsz), fill=(255, 255, 255), anchor="mm")
-        d.text((cols["PTS"], cy), str(r["pts"]), font=F("ExtraBold", nsz + 6), fill=YEL, anchor="mm")
-    # ---- footer
-    S.infinity(d, 420, 1326, 12, S.GOLD, 4)
-    d.text((446, 1326), "FOLLOW INFINITE SPORT FOR MORE UPDATES", font=F("Bold", 22), fill=(215, 215, 240), anchor="lm")
-    if stats is not None: stats["rows"] = n; stats["logos"] = got
+        while d.textlength(name, font=F("Poppins-Bold.ttf", fs)) > namew and fs > 14: fs -= 1
+        d.text((cname, cy), name, font=F("Poppins-Bold.ttf", fs), fill=(255, 255, 255), anchor="lm")
+        d.text((cP, cy), str(r["mp"]), font=numf, fill=(255, 255, 255), anchor="mm")
+        gd = r["gd"]; d.text((cGD, cy), f"{gd:+d}" if gd else "0", font=numf, fill=(255, 255, 255), anchor="mm")
+        d.text((cPTS, cy), str(r["pts"]), font=F("Poppins-Bold.ttf", max(26, int(nsz * 1.12))), fill=GOLDY, anchor="mm")
+    # ---- footer: league tagline + brand mark
+    d.line([(200, 1318), (330, 1318)], fill=(255, 255, 255), width=2); d.line([(750, 1318), (880, 1318)], fill=(255, 255, 255), width=2)
+    def spaced(t, y, fnt, x0=540):
+        w = sum(d.textlength(c, font=fnt) + 8 for c in t) - 8; x = x0 - w / 2
+        for c in t: d.text((x, y), c, font=fnt, fill=(235, 235, 245), anchor="lm"); x += d.textlength(c, font=fnt) + 8
+    spaced(cfg["name"], 1312, F("Poppins-Bold.ttf", 22)); spaced(cfg["tag"], 1338, F("Poppins-Bold.ttf", 17))
+    S.infinity(d, 70, 1315, 15, S.GOLD, 5)
+    d.text((97, 1305), "INFINITE", font=S.F("ExtraBold", 22), fill=(255, 255, 255), anchor="lm"); d.text((97, 1327), "SPORT", font=S.F("ExtraBold", 22), fill=S.GOLD, anchor="lm")
     return im.convert("RGB")
