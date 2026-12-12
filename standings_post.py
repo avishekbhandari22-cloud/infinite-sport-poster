@@ -741,7 +741,14 @@ def build_one(lg, now, force=False):
     try:
         import stadium
         stats = {}
-        main = stadium.render_standings(lg, rows, fetch_logo, stats)
+        main = None
+        try:  # poster format (trophy photo + clean table) for the leagues that have a background; others keep the stadium picture
+            import poster
+            main = poster.render_poster(lg, rows, fetch_logo, season)
+        except Exception as e2:
+            print(f"[{lg}] poster picture failed ({e2}); using the stadium picture", file=sys.stderr)
+        if main is None:
+            main = stadium.render_standings(lg, rows, fetch_logo, stats)
         print(f"[{lg}] picture drawn from live table: {stats.get('rows')} rows, {stats.get('logos')} logos")
     except Exception as e:  # never skip a post over a drawing problem: fall back to the plain table (still live data)
         print(f"[{lg}] WARNING: stadium picture failed ({e}); using the plain table picture", file=sys.stderr)
