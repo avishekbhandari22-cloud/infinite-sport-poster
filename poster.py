@@ -2,14 +2,14 @@
 one clean table panel (# / club / P / GD / Pts) with live data. Backgrounds/strips live in poster_bg.py (one per league).
 render_poster(lg, rows, fetch, season, matchweek) -> RGB 1080x1350, or None if the league has no strip yet."""
 import base64, io, os, re, random
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageEnhance
 import stadium as S
 
 W, H = 1080, 1350
 HERE = os.path.dirname(os.path.abspath(__file__))
 FD = os.path.join(HERE, "fonts") + os.sep
 GOLDY = (255, 236, 0)
-RED = dict(acc=(255, 55, 55), hi=(165, 22, 32), c1=(6, 4, 10), c2=(58, 8, 16), ray=(120, 14, 24))
+RED = dict(acc=(225, 70, 70), hi=(125, 26, 34), c1=(6, 4, 10), c2=(30, 6, 12), ray=(36, 6, 10), dim=0.6)
 CFG = {
     "eng.1": dict(title=["Premier League"], style="up", sw=300, sep=318, tx=352, ty=[108], sy=192, tag="MORE THAN A LEAGUE", name="PREMIER LEAGUE",
                   panel=(256, 246, 1054, 1262), cols=(306, 392, 452, 790, 893, 995),
@@ -24,6 +24,9 @@ CFG = {
 ALIAS = {"Manchester City": "Man City", "Manchester United": "Man United", "Wolverhampton Wanderers": "Wolves",
          "Brighton & Hove Albion": "Brighton", "Tottenham Hotspur": "Tottenham", "AFC Bournemouth": "Bournemouth",
          "Nottingham Forest": "Nottm Forest", "Borussia Mönchengladbach": "Borussia M'gladbach", "Atlético Madrid": "Atlético Madrid"}
+
+
+SHORT = {"Borussia M'gladbach": "M'gladbach", "Istanbul Basaksehir": "Basaksehir", "Newcastle United": "Newcastle", "Caykur Rizespor": "Rizespor", "Racing Santander": "Santander", "Eintracht Frankfurt": "Frankfurt", "Borussia Dortmund": "Dortmund", "Bayern Munich": "Bayern", "Bayer Leverkusen": "Leverkusen", "Genclerbirligi": "Genclerbirligi", "Atletico Madrid": "Atletico Madrid"}
 
 
 def F(name, s): return ImageFont.truetype(FD + name, s)
@@ -51,7 +54,9 @@ def background(lg, cfg):
         raw = None
     if not raw: return None
     st = Image.open(io.BytesIO(base64.b64decode(raw))).convert("RGB").resize((cfg["sw"], H), Image.BICUBIC)
-    st = st.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2)).convert("RGBA")
+    st = st.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2))
+    if cfg.get("dim"): st = ImageEnhance.Color(ImageEnhance.Brightness(st).enhance(cfg["dim"])).enhance(0.8)
+    st = st.convert("RGBA")
     m = Image.new("L", st.size, 255); md = ImageDraw.Draw(m)
     for x in range(st.width - 40, st.width): md.line([(x, 0), (x, H)], fill=int(255 * (st.width - x) / 40))
     im.paste(st, (0, 0), m)
@@ -90,7 +95,7 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
     # ---- panel
     X0, Y0, X1, Y1 = cfg["panel"]
     pn = Image.new("RGBA", (W, H), (0, 0, 0, 0)); pd = ImageDraw.Draw(pn)
-    pd.rounded_rectangle([X0, Y0, X1, Y1], 20, fill=(5, 5, 22, 232), outline=cfg["acc"] + (255,), width=3)
+    pd.rounded_rectangle([X0, Y0, X1, Y1], 20, fill=(5, 5, 22, 246), outline=cfg["acc"] + (255,), width=3)
     im.alpha_composite(pn.filter(ImageFilter.GaussianBlur(8))); im.alpha_composite(pn); d = ImageDraw.Draw(im)
     cpos, clogo, cname, cP, cGD, cPTS = cfg["cols"]
     HH = 62; ry0 = Y0 + HH; RH = (Y1 - 6 - ry0) / n
@@ -101,6 +106,9 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
     d.line([(X0 + 14, Y0 + HH), (X1 - 14, Y0 + HH)], fill=cfg["acc"], width=2)
     nsz = max(24, min(36, int(RH * 0.70))); numf = F("Poppins-Bold.ttf", nsz); lr = RH * 0.40
     namew = cP - 46 - cname
+    nm = [SHORT.get(t, t) for t in (ALIAS.get(r.get("full") or r["team"], r.get("full") or r["team"]) for r in rows)]
+    ufs = nsz
+    while ufs > 14 and max(d.textlength(t, font=F("Poppins-Bold.ttf", ufs)) for t in nm) > namew: ufs -= 1
     for i, r in enumerate(rows):
         y = ry0 + i * RH; cy = int(y + RH / 2)
         if i == 0:
@@ -108,7 +116,7 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
             for k in range(int(RH)): hd.line([(X0 + 3, int(y) + k), (X1 - 3, int(y) + k)], fill=cfg["hi"] + (235,))
             im.alpha_composite(hl); d = ImageDraw.Draw(im)
         elif i: d.line([(X0 + 14, int(y)), (X1 - 14, int(y))], fill=(80, 70, 110), width=1)
-        name = r.get("full") or r["team"]; name = ALIAS.get(name, name)
+        name = r.get("full") or r["team"]; name = ALIAS.get(name, name); name = SHORT.get(name, name)
         logo = fetch(r.get("logo"), 120) if (fetch and r.get("logo")) else None
         d.text((cpos, cy), str(i + 1), font=numf, fill=(255, 255, 255), anchor="mm")
         if logo is not None:
@@ -118,8 +126,7 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
         else:
             S.put_logo(im, clogo, cy, lr * 0.9, None, lr, 1); d = ImageDraw.Draw(im); S.initials(d, clogo, cy, name, lr * 1.6)
         d = ImageDraw.Draw(im)
-        fs = nsz
-        while d.textlength(name, font=F("Poppins-Bold.ttf", fs)) > namew and fs > 14: fs -= 1
+        fs = ufs
         d.text((cname, cy), name, font=F("Poppins-Bold.ttf", fs), fill=(255, 255, 255), anchor="lm")
         d.text((cP, cy), str(r["mp"]), font=numf, fill=(255, 255, 255), anchor="mm")
         gd = r["gd"]; d.text((cGD, cy), f"{gd:+d}" if gd else "0", font=numf, fill=(255, 255, 255), anchor="mm")
