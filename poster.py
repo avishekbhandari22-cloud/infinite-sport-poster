@@ -9,17 +9,19 @@ W, H = 1080, 1350
 HERE = os.path.dirname(os.path.abspath(__file__))
 FD = os.path.join(HERE, "fonts") + os.sep
 GOLDY = (255, 236, 0)
-RED = dict(acc=(225, 70, 70), hi=(125, 26, 34), c1=(6, 4, 10), c2=(30, 6, 12), ray=(36, 6, 10), dim=0.6)
+ORANGE = dict(acc=(255, 150, 40), hi=(168, 84, 8), c1=(10, 6, 4), c2=(52, 26, 6), ray=(70, 36, 8), hue=0.075)
+TEAL = dict(acc=(40, 205, 200), hi=(12, 120, 125), c1=(3, 10, 14), c2=(6, 44, 54), ray=(10, 70, 80), hue=0.5)
+GREEN = dict(acc=(70, 215, 105), hi=(24, 130, 60), c1=(3, 10, 6), c2=(8, 46, 24), ray=(12, 76, 40), hue=0.33)
 CFG = {
     "eng.1": dict(title=["Premier League"], style="up", sw=300, sep=318, tx=352, ty=[108], sy=192, tag="MORE THAN A LEAGUE", name="PREMIER LEAGUE",
                   panel=(256, 246, 1054, 1262), cols=(306, 392, 452, 790, 893, 995),
                   acc=(120, 70, 255), hi=(88, 40, 190), c1=(8, 6, 40), c2=(28, 12, 88), ray=(70, 24, 150)),
     "tur.1": dict(title=["TURKISH", "SÜPER LIG"], style="it", sw=372, sep=416, tx=464, ty=[70, 150], sy=219, tag="DAHA FAZLASI İÇİN", name="TRENDYOL SÜPER LİG",
-                  panel=(344, 272, 1064, 1242), cols=(398, 481, 535, 802, 895, 1001), **RED),
+                  panel=(344, 272, 1064, 1242), cols=(398, 481, 535, 802, 895, 1001), **ORANGE),
     "esp.1": dict(title=["LALIGA"], style="it", sw=340, sep=368, tx=424, ty=[92], sy=190, tag="MORE THAN A LEAGUE", name="LALIGA",
-                  panel=(329, 247, 1064, 1239), cols=(384, 462, 517, 802, 897, 1001), **RED),
+                  panel=(329, 247, 1064, 1239), cols=(384, 462, 517, 802, 897, 1001), **TEAL),
     "ger.1": dict(title=["BUNDESLIGA"], style="it", sw=335, sep=358, tx=395, ty=[101], sy=183, tag="MORE THAN FOOTBALL", name="BUNDESLIGA",
-                  panel=(299, 258, 1056, 1239), cols=(346, 424, 481, 795, 893, 996), **RED),
+                  panel=(299, 258, 1056, 1239), cols=(346, 424, 481, 795, 893, 996), **GREEN),
 }
 ALIAS = {"Manchester City": "Man City", "Manchester United": "Man United", "Wolverhampton Wanderers": "Wolves",
          "Brighton & Hove Albion": "Brighton", "Tottenham Hotspur": "Tottenham", "AFC Bournemouth": "Bournemouth",
@@ -55,7 +57,12 @@ def background(lg, cfg):
     if not raw: return None
     st = Image.open(io.BytesIO(base64.b64decode(raw))).convert("RGB").resize((cfg["sw"], H), Image.BICUBIC)
     st = st.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=2))
-    if cfg.get("dim"): st = ImageEnhance.Color(ImageEnhance.Brightness(st).enhance(cfg["dim"])).enhance(0.8)
+    if cfg.get("hue"):  # move only the red pixels of the photo to this league's colour (gold/silver trophy stays)
+        import numpy as np
+        hv = np.array(st.convert("HSV")).astype(np.int16); h = hv[..., 0]
+        m = ((h < 14) | (h > 238)) & (hv[..., 1] > 70)
+        h[m] = (h[m] + int(cfg["hue"] * 256)) % 256; hv[..., 0] = h
+        st = Image.fromarray(hv.astype(np.uint8), "HSV").convert("RGB")
     st = st.convert("RGBA")
     m = Image.new("L", st.size, 255); md = ImageDraw.Draw(m)
     for x in range(st.width - 40, st.width): md.line([(x, 0), (x, H)], fill=int(255 * (st.width - x) / 40))
