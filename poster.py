@@ -138,7 +138,7 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
     d.text((sx + 24, sy), mt, font=mf, fill=GOLDY, anchor="lm")
     # ---- panel
     _, Y0, _, _ = cfg["panel"]; X0, X1, Y1 = (34 if MODE == "front" else 232), 1060, 1284
-    cfg = dict(cfg, cols=(X0 + 44, X0 + 112, X0 + 158, X1 - 262, X1 - 160, X1 - 58))
+    cfg = dict(cfg, cols=(X0 + 44, X0 + 112, X0 + 158, X1 - 318, X1 - 214, X1 - 70))  # Dec 13: P/GD closer to the names, wider Pts column
     pn = Image.new("RGBA", im.size, (0, 0, 0, 0)); pd = SD(pn)
     gl = Image.new("RGBA", im.size, (0, 0, 0, 0)); gd_ = SD(gl)
     gd_.rounded_rectangle([X0 - 4, Y0 - 4, X1 + 4, Y1 + 4], 24, outline=cfg["acc"] + (255,), width=14)
@@ -148,19 +148,27 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
     cpos, clogo, cname, cP, cGD, cPTS = cfg["cols"]
     HH = 62; ry0 = Y0 + HH; RH = (Y1 - 6 - ry0) / n
     ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); od = SD(ov)
-    od.rounded_rectangle([X0, Y0, X1, Y0 + HH], 20, fill=cfg["hi"] + (255,)); od.rectangle([X0, Y0 + HH - 20, X1, Y0 + HH], fill=cfg["hi"] + (255,))
+    HC = tuple(int(c * 0.40) for c in cfg["hi"])  # Dec 13: header bar a deep shade of the league colour, accent line under it
+    od.rounded_rectangle([X0, Y0, X1, Y0 + HH], 20, fill=HC + (255,)); od.rectangle([X0, Y0 + HH - 20, X1, Y0 + HH], fill=HC + (255,))
+    od.rectangle([X0, Y0 + HH - 4, X1, Y0 + HH], fill=cfg["acc"] + (255,))
     for i in range(n):
         if i % 2: od.rectangle([X0 + 3, int(ry0 + i * RH), X1 - 3, int(ry0 + (i + 1) * RH)], fill=(255, 255, 255, 14))
-    od.rectangle([cfg["cols"][5] - 52, ry0, cfg["cols"][5] + 52, Y1 - 8], fill=(255, 220, 0, 22))  # points column band
     im.alpha_composite(ov); d = SD(im)
     bd = Image.new("RGBA", im.size, (0, 0, 0, 0)); SD(bd).rounded_rectangle([X0, Y0, X1, Y1], 20, outline=cfg["acc"] + (255,), width=4)
     im.alpha_composite(bd); d = SD(im)
+    # gold Pts column: solid gold band from the header down, dark numbers on it (drawn over the 1st-place bar)
+    PB0, PB1 = X1 - 136, X1 - 4
+    def pts_band():
+        pb = Image.new("RGBA", im.size, (0, 0, 0, 0)); pbd = SD(pb)
+        for k in range(s2(Y1 - 4 - (ry0 + RH))): pbd.d.line([(s2(PB0), s2(ry0 + RH) + k), (s2(PB1), s2(ry0 + RH) + k)], fill=S.grad(cfg["acc"], cfg["hi"], ((k + s2(RH)) % s2(RH)) / s2(RH)) + (255,))  # same colour as the 1st-place cell, repeated every row
+        m = Image.new("L", im.size, 0); SD(m).rounded_rectangle([PB0, ry0 + RH, PB1, Y1 - 4], 12, fill=255); pb.putalpha(m)
+        im.alpha_composite(pb)
     hf = FF("Poppins-Bold.ttf", 30); hy = Y0 + HH // 2
     d.text((cpos, hy), "#", font=hf, fill=(255, 255, 255), anchor="mm"); d.text((cname + 8, hy), "Club", font=hf, fill=(255, 255, 255), anchor="lm")
     d.text((cP, hy), "P", font=hf, fill=(255, 255, 255), anchor="mm"); d.text((cGD, hy), "GD", font=hf, fill=(255, 255, 255), anchor="mm")
-    d.text((cPTS, hy), "Pts", font=FF("Poppins-Bold.ttf", 34), fill=GOLDY, anchor="mm")
-    nsz = max(26, min(40, int(RH * 0.76))); numf = FF("Poppins-Bold.ttf", nsz); lr = RH * 0.40
-    namew = cP - 46 - cname
+
+    nsz = max(26, min(44, int(RH * 0.82))); numf = FF("Poppins-Bold.ttf", nsz); lr = RH * 0.40
+    namew = cP - 40 - cname
     nm = [SHORT.get(t, t) for t in (ALIAS.get(r.get("full") or r["team"], r.get("full") or r["team"]) for r in rows)]
     ufs = nsz
     while ufs > 14 and max(d.textlength(t, font=FF("Poppins-Bold.ttf", ufs)) for t in nm) > namew: ufs -= 1
@@ -169,8 +177,8 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
         if i == 0:
             hl = Image.new("RGBA", im.size, (0, 0, 0, 0)); hd = SD(hl)
             for k in range(s2(RH)): hd.d.line([(s2(X0 + 3), s2(y) + k), (s2(X1 - 3), s2(y) + k)], fill=S.grad(cfg["acc"], cfg["hi"], k / s2(RH)) + (255,))
-            im.alpha_composite(hl); d = SD(im)
-        elif i: d.line([(X0 + 14, int(y)), (X1 - 14, int(y))], fill=(60, 60, 78), width=1)
+            im.alpha_composite(hl); pts_band(); d = SD(im)
+        elif i: d.line([(X0 + 14, int(y)), (PB0 - 2, int(y))], fill=(60, 60, 78), width=1); d.line([(PB0 + 10, int(y)), (PB1 - 10, int(y))], fill=(255, 255, 255, 60), width=1)
         name = r.get("full") or r["team"]; name = ALIAS.get(name, name); name = SHORT.get(name, name)
         logo = fetch(r.get("logo"), 240) if (fetch and r.get("logo")) else None
         d.text((cpos, cy), str(i + 1), font=numf, fill=(255, 255, 255), anchor="mm")
@@ -188,7 +196,8 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
         d.text((cname, cy), name, font=FF("Poppins-Bold.ttf", fs), fill=(255, 255, 255), anchor="lm")
         d.text((cP, cy), str(r["mp"]), font=numf, fill=(255, 255, 255), anchor="mm")
         gd = r["gd"]; d.text((cGD, cy), f"{gd:+d}" if gd else "0", font=numf, fill=(255, 255, 255), anchor="mm")
-        d.text((cPTS, cy), str(r["pts"]), font=FF("Poppins-Bold.ttf", max(26, int(nsz * 1.12))), fill=GOLDY, anchor="mm")
+        d.text((cPTS, cy), str(r["pts"]), font=FF("Poppins-Bold.ttf", max(26, int(nsz * 1.15))), fill=(255, 255, 255), anchor="mm")
+    d.text((cPTS, hy), "PTS", font=FF("Poppins-Bold.ttf", 30), fill=(255, 255, 255), anchor="mm")
     # ---- footer: league tagline + brand mark
     d.line([(200, 1318), (330, 1318)], fill=(255, 255, 255), width=2); d.line([(750, 1318), (880, 1318)], fill=(255, 255, 255), width=2)
     def spaced(t, y, fnt, x0=540):
