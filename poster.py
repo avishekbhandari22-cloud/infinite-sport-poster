@@ -9,6 +9,7 @@ W, H = 1080, 1350
 HERE = os.path.dirname(os.path.abspath(__file__))
 FD = os.path.join(HERE, "fonts") + os.sep
 GOLDY = (255, 236, 0)
+MODE = "trophy"  # "front" = table over a faded trophy; "trophy" = trophy fully visible on the left
 ORANGE = dict(acc=(255, 150, 40), hi=(168, 84, 8), c1=(10, 6, 4), c2=(52, 26, 6), ray=(70, 36, 8), hue=0.075)
 RED = dict(acc=(240, 40, 50), hi=(200, 20, 34), c1=(8, 3, 6), c2=(60, 6, 14), ray=(110, 12, 22))
 PURPLE = dict(acc=(120, 70, 255), hi=(88, 40, 190), c1=(8, 6, 40), c2=(28, 12, 88), ray=(70, 24, 150), hue=0.76)
@@ -66,6 +67,10 @@ def background(lg, cfg):
         lut = [(i + sh) % 256 if (i < 14 or i > 238) else i for i in range(256)]
         hh = Image.composite(hh.point(lut), hh, ss.point([255 if i > 70 else 0 for i in range(256)]))
         st = Image.merge("HSV", (hh, ss, vv)).convert("RGB")
+    if MODE == "trophy": st = st.convert("RGBA"); m = Image.new("L", st.size, 255); md = ImageDraw.Draw(m)
+    if MODE == "trophy":
+        for x in range(st.width - 40, st.width): md.line([(x, 0), (x, H)], fill=int(255 * (st.width - x) / 40))
+        im.paste(st, (0, 0), m); return im
     top = st.crop((0, 0, st.width, 250))
     st = ImageEnhance.Brightness(st.filter(ImageFilter.GaussianBlur(1.5))).enhance(0.42)
     st.paste(top, (0, 0), Image.linear_gradient("L").rotate(180).resize((st.width, 250)).point(lambda v: min(255, v * 3)))
@@ -106,8 +111,8 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
     while sx + 24 + d.textlength(mt, font=mf) > 1062 and mf.size > 28: mf = F("Poppins-Bold.ttf", mf.size - 2)
     d.text((sx + 24, sy), mt, font=mf, fill=GOLDY, anchor="lm")
     # ---- panel
-    _, Y0, _, _ = cfg["panel"]; X0, X1, Y1 = 120, 1056, 1282
-    cfg = dict(cfg, cols=(X0 + 52, X0 + 132, X0 + 182, X1 - 280, X1 - 172, X1 - 64))
+    _, Y0, _, _ = cfg["panel"]; X0, X1, Y1 = (120 if MODE == "front" else 232), 1060, 1284
+    cfg = dict(cfg, cols=(X0 + 44, X0 + 112, X0 + 158, X1 - 262, X1 - 160, X1 - 58))
     pn = Image.new("RGBA", (W, H), (0, 0, 0, 0)); pd = ImageDraw.Draw(pn)
     gl = Image.new("RGBA", (W, H), (0, 0, 0, 0)); gd_ = ImageDraw.Draw(gl)
     gd_.rounded_rectangle([X0 - 4, Y0 - 4, X1 + 4, Y1 + 4], 24, outline=cfg["acc"] + (255,), width=14)
