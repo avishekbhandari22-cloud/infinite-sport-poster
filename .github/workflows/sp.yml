@@ -8,6 +8,7 @@ on:
       dry_run: { description: "true = build only, do not post", default: "true" }
       delay_minutes: { description: "wait this many minutes first", default: "0" }
       force: { description: "true = post even if this matchweek was already posted", default: "false" }
+      engage: { description: "one-off like + comment on existing posts: eng.1=POSTID,esp.1=POSTID", default: "" }
 permissions:
   contents: write
 concurrency:
@@ -30,7 +31,7 @@ jobs:
         env:
           FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
           FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
-        run: python sp_post.py --only "${{ inputs.only }}" ${{ inputs.dry_run == 'true' && '--dry-run' || '' }} ${{ inputs.force == 'true' && '--force' || '' }}
+        run: python sp_post.py --only "${{ inputs.only }}" ${{ inputs.dry_run == 'true' && '--dry-run' || '' }} ${{ inputs.force == 'true' && '--force' || '' }} --engage "${{ inputs.engage }}"
       - name: Save what was posted
         if: ${{ always() && inputs.dry_run != 'true' }}
         run: |
