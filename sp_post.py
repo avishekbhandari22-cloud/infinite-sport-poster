@@ -72,7 +72,7 @@ def main():
             img = SP.render_sp(lg, rows, sp.fetch_logo, season)
         except Exception as e:
             print(f"[{lg}] ERROR building: {e}", file=sys.stderr); continue
-        cap = caption(lg, rows, mw, cup); key = f"mw{mw}"
+        cap = caption(lg, rows, mw, cup); key = f"mw{mw}-{sum(r['mp'] for r in rows)}"  # Dec 14: matchweek + games played, so a table updated later in the same matchweek still posts
         img.save(f"out/{lg}_sp_main.png"); open(f"out/{lg}_sp_caption.txt", "w").write(cap)
         print(f"[{lg}] built:\n{cap}\n")
         if not live: continue
