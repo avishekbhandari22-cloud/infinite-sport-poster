@@ -1,6 +1,6 @@
 """Poster-style league table (Dec 2026): the league's trophy photo strip on the left, big title + season | matchweek on top,
 one clean table panel (# / club / P / GD / Pts) with live data. Backgrounds/strips live in poster_bg.py (one per league).
-render_poster(lg, rows, fetch, season, matchweek) -> RGB 1080x1350, or None if the league has no strip yet."""
+render_poster(lg, rows, fetch, season, matchweek) -> RGB 2160x2700 (drawn at 2x for HD; layout in 1080x1350 units), or None if the league has no strip yet."""
 import base64, io, os, re, random
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageEnhance
 import stadium as S
@@ -33,6 +33,31 @@ SHORT = {"Borussia M'gladbach": "M'gladbach", "Istanbul Basaksehir": "Basaksehir
 
 
 def F(name, s): return ImageFont.truetype(FD + name, s)
+
+
+K = 2  # pictures are drawn at 2x (2160x2700) so they stay sharp on Facebook; same design
+def s2(v): return int(round(v * K))
+def FF(name, z): return F(name, max(6, s2(z)))
+
+
+class SD:
+    """ImageDraw that takes 1080x1350 layout units and draws on the 2x canvas."""
+    def __init__(self, im): self.d = ImageDraw.Draw(im)
+    @staticmethod
+    def _xy(xy):
+        if isinstance(xy, (int, float)): return s2(xy)
+        return [SD._xy(v) for v in xy]
+    def line(self, xy, fill=None, width=1): self.d.line([tuple(p) for p in self._xy(xy)], fill=fill, width=max(1, s2(width)))
+    def rectangle(self, xy, **k): self.d.rectangle(self._xy(xy), **self._w(k))
+    def rounded_rectangle(self, xy, r, **k): self.d.rounded_rectangle(self._xy(xy), s2(r), **self._w(k))
+    def ellipse(self, xy, **k): self.d.ellipse(self._xy(xy), **self._w(k))
+    def polygon(self, xy, **k): self.d.polygon([tuple(p) for p in self._xy(xy)], **k)
+    def text(self, xy, t, **k): self.d.text(tuple(self._xy(xy)), t, **k)
+    def textlength(self, t, font): return self.d.textlength(t, font=font) / K
+    @staticmethod
+    def _w(k):
+        if "width" in k: k = dict(k, width=max(1, s2(k["width"])))
+        return k
 
 
 def background(lg, cfg):
@@ -94,78 +119,79 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
     if not cfg or not rows: return None
     im = background(lg, cfg)
     if im is None: return None
-    d = ImageDraw.Draw(im); n = len(rows); mw = matchweek or max(r["mp"] for r in rows)
+    im = im.convert("RGB").resize((s2(W), s2(H)), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2)).convert("RGBA")
+    d = SD(im); n = len(rows); mw = matchweek or max(r["mp"] for r in rows)
     # ---- header
     d.line([(cfg["sep"], 48), (cfg["sep"], 226)], fill=(255, 255, 255, 235), width=4)
-    tf = (lambda s: F("InterDisplay-BlackItalic.otf", s)) if cfg["style"] == "it" else (lambda s: F("Poppins-Bold.ttf", s))
+    tf = (lambda s: FF("InterDisplay-BlackItalic.otf", s)) if cfg["style"] == "it" else (lambda s: FF("Poppins-Bold.ttf", s))
     maxw = 1050 - cfg["tx"]
     for t, ty in zip(cfg["title"], cfg["ty"]):
         sz = 98 if len(cfg["title"]) > 1 else 112
         while d.textlength(t, font=tf(sz)) > maxw and sz > 40: sz -= 2
         d.text((cfg["tx"], ty), t, font=tf(sz), fill=(255, 255, 255), anchor="lm")
-    st = season_text(season); sf = F("Poppins-Bold.ttf", 46); sy = cfg["sy"]
+    st = season_text(season); sf = FF("Poppins-Bold.ttf", 46); sy = cfg["sy"]
     d.text((cfg["tx"], sy), st, font=sf, fill=(255, 255, 255), anchor="lm")
     sx = cfg["tx"] + d.textlength(st, font=sf) + 24
     d.line([(sx, sy - 24), (sx, sy + 24)], fill=(255, 255, 255), width=3)
-    mt = f"Matchweek {mw}"; mf = F("Poppins-Bold.ttf", 46)
-    while sx + 24 + d.textlength(mt, font=mf) > 1062 and mf.size > 28: mf = F("Poppins-Bold.ttf", mf.size - 2)
+    mt = f"Matchweek {mw}"; mf = FF("Poppins-Bold.ttf", 46)
+    while sx + 24 + d.textlength(mt, font=mf) > 1062 and mf.size / K > 28: mf = FF("Poppins-Bold.ttf", mf.size / K - 2)
     d.text((sx + 24, sy), mt, font=mf, fill=GOLDY, anchor="lm")
     # ---- panel
     _, Y0, _, _ = cfg["panel"]; X0, X1, Y1 = (120 if MODE == "front" else 232), 1060, 1284
     cfg = dict(cfg, cols=(X0 + 44, X0 + 112, X0 + 158, X1 - 262, X1 - 160, X1 - 58))
-    pn = Image.new("RGBA", (W, H), (0, 0, 0, 0)); pd = ImageDraw.Draw(pn)
-    gl = Image.new("RGBA", (W, H), (0, 0, 0, 0)); gd_ = ImageDraw.Draw(gl)
+    pn = Image.new("RGBA", im.size, (0, 0, 0, 0)); pd = SD(pn)
+    gl = Image.new("RGBA", im.size, (0, 0, 0, 0)); gd_ = SD(gl)
     gd_.rounded_rectangle([X0 - 4, Y0 - 4, X1 + 4, Y1 + 4], 24, outline=cfg["acc"] + (255,), width=14)
-    im.alpha_composite(gl.filter(ImageFilter.GaussianBlur(16)))  # coloured glow around the table
+    im.alpha_composite(gl.filter(ImageFilter.GaussianBlur(s2(16))))  # coloured glow around the table
     pd.rounded_rectangle([X0, Y0, X1, Y1], 20, fill=(6, 6, 14, 250))
-    im.alpha_composite(pn); d = ImageDraw.Draw(im)
+    im.alpha_composite(pn); d = SD(im)
     cpos, clogo, cname, cP, cGD, cPTS = cfg["cols"]
     HH = 62; ry0 = Y0 + HH; RH = (Y1 - 6 - ry0) / n
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
+    ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); od = SD(ov)
     od.rounded_rectangle([X0, Y0, X1, Y0 + HH], 20, fill=cfg["hi"] + (255,)); od.rectangle([X0, Y0 + HH - 20, X1, Y0 + HH], fill=cfg["hi"] + (255,))
     for i in range(n):
         if i % 2: od.rectangle([X0 + 3, int(ry0 + i * RH), X1 - 3, int(ry0 + (i + 1) * RH)], fill=(255, 255, 255, 14))
     od.rectangle([cfg["cols"][5] - 52, ry0, cfg["cols"][5] + 52, Y1 - 8], fill=(255, 220, 0, 22))  # points column band
-    im.alpha_composite(ov); d = ImageDraw.Draw(im)
-    bd = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(bd).rounded_rectangle([X0, Y0, X1, Y1], 20, outline=cfg["acc"] + (255,), width=4)
-    im.alpha_composite(bd); d = ImageDraw.Draw(im)
-    hf = F("Poppins-Bold.ttf", 30); hy = Y0 + HH // 2
+    im.alpha_composite(ov); d = SD(im)
+    bd = Image.new("RGBA", im.size, (0, 0, 0, 0)); SD(bd).rounded_rectangle([X0, Y0, X1, Y1], 20, outline=cfg["acc"] + (255,), width=4)
+    im.alpha_composite(bd); d = SD(im)
+    hf = FF("Poppins-Bold.ttf", 30); hy = Y0 + HH // 2
     d.text((cpos, hy), "#", font=hf, fill=(255, 255, 255), anchor="mm"); d.text((cname + 8, hy), "Club", font=hf, fill=(255, 255, 255), anchor="lm")
     d.text((cP, hy), "P", font=hf, fill=(255, 255, 255), anchor="mm"); d.text((cGD, hy), "GD", font=hf, fill=(255, 255, 255), anchor="mm")
-    d.text((cPTS, hy), "Pts", font=F("Poppins-Bold.ttf", 34), fill=GOLDY, anchor="mm")
-    nsz = max(26, min(40, int(RH * 0.76))); numf = F("Poppins-Bold.ttf", nsz); lr = RH * 0.40
+    d.text((cPTS, hy), "Pts", font=FF("Poppins-Bold.ttf", 34), fill=GOLDY, anchor="mm")
+    nsz = max(26, min(40, int(RH * 0.76))); numf = FF("Poppins-Bold.ttf", nsz); lr = RH * 0.40
     namew = cP - 46 - cname
     nm = [SHORT.get(t, t) for t in (ALIAS.get(r.get("full") or r["team"], r.get("full") or r["team"]) for r in rows)]
     ufs = nsz
-    while ufs > 14 and max(d.textlength(t, font=F("Poppins-Bold.ttf", ufs)) for t in nm) > namew: ufs -= 1
+    while ufs > 14 and max(d.textlength(t, font=FF("Poppins-Bold.ttf", ufs)) for t in nm) > namew: ufs -= 1
     for i, r in enumerate(rows):
         y = ry0 + i * RH; cy = int(y + RH / 2)
         if i == 0:
-            hl = Image.new("RGBA", (W, H), (0, 0, 0, 0)); hd = ImageDraw.Draw(hl)
-            for k in range(int(RH)): hd.line([(X0 + 3, int(y) + k), (X1 - 3, int(y) + k)], fill=S.grad(cfg["acc"], cfg["hi"], k / RH) + (255,))
-            im.alpha_composite(hl); d = ImageDraw.Draw(im)
+            hl = Image.new("RGBA", im.size, (0, 0, 0, 0)); hd = SD(hl)
+            for k in range(s2(RH)): hd.d.line([(s2(X0 + 3), s2(y) + k), (s2(X1 - 3), s2(y) + k)], fill=S.grad(cfg["acc"], cfg["hi"], k / s2(RH)) + (255,))
+            im.alpha_composite(hl); d = SD(im)
         elif i: d.line([(X0 + 14, int(y)), (X1 - 14, int(y))], fill=(60, 60, 78), width=1)
         name = r.get("full") or r["team"]; name = ALIAS.get(name, name); name = SHORT.get(name, name)
-        logo = fetch(r.get("logo"), 120) if (fetch and r.get("logo")) else None
+        logo = fetch(r.get("logo"), 240) if (fetch and r.get("logo")) else None
         d.text((cpos, cy), str(i + 1), font=numf, fill=(255, 255, 255), anchor="mm")
         if logo is not None:
-            e = S.trim(logo); k = min(lr * 2 / e.width, lr * 2 / e.height)
+            e = S.trim(logo); k = min(s2(lr * 2) / e.width, s2(lr * 2) / e.height)
             e = e.resize((max(1, int(e.width * k)), max(1, int(e.height * k))), Image.LANCZOS)
-            im.alpha_composite(e, (int(clogo - e.width / 2), int(cy - e.height / 2)))
+            im.alpha_composite(e, (int(s2(clogo) - e.width / 2), int(s2(cy) - e.height / 2)))
         else:
-            S.put_logo(im, clogo, cy, lr * 0.9, None, lr, 1); d = ImageDraw.Draw(im); S.initials(d, clogo, cy, name, lr * 1.6)
-        d = ImageDraw.Draw(im)
+            S.put_logo(im, s2(clogo), s2(cy), s2(lr * 0.9), None, s2(lr), 2); d = SD(im); S.initials(d.d, s2(clogo), s2(cy), name, s2(lr * 1.6))
+        d = SD(im)
         fs = ufs
-        d.text((cname, cy), name, font=F("Poppins-Bold.ttf", fs), fill=(255, 255, 255), anchor="lm")
+        d.text((cname, cy), name, font=FF("Poppins-Bold.ttf", fs), fill=(255, 255, 255), anchor="lm")
         d.text((cP, cy), str(r["mp"]), font=numf, fill=(255, 255, 255), anchor="mm")
         gd = r["gd"]; d.text((cGD, cy), f"{gd:+d}" if gd else "0", font=numf, fill=(255, 255, 255), anchor="mm")
-        d.text((cPTS, cy), str(r["pts"]), font=F("Poppins-Bold.ttf", max(26, int(nsz * 1.12))), fill=GOLDY, anchor="mm")
+        d.text((cPTS, cy), str(r["pts"]), font=FF("Poppins-Bold.ttf", max(26, int(nsz * 1.12))), fill=GOLDY, anchor="mm")
     # ---- footer: league tagline + brand mark
     d.line([(200, 1318), (330, 1318)], fill=(255, 255, 255), width=2); d.line([(750, 1318), (880, 1318)], fill=(255, 255, 255), width=2)
     def spaced(t, y, fnt, x0=540):
         w = sum(d.textlength(c, font=fnt) + 8 for c in t) - 8; x = x0 - w / 2
         for c in t: d.text((x, y), c, font=fnt, fill=(235, 235, 245), anchor="lm"); x += d.textlength(c, font=fnt) + 8
-    spaced(cfg["name"], 1312, F("Poppins-Bold.ttf", 22)); spaced(cfg["tag"], 1338, F("Poppins-Bold.ttf", 17))
-    S.infinity(d, 70, 1315, 15, S.GOLD, 5)
-    d.text((97, 1305), "INFINITE", font=S.F("ExtraBold", 22), fill=(255, 255, 255), anchor="lm"); d.text((97, 1327), "SPORT", font=S.F("ExtraBold", 22), fill=S.GOLD, anchor="lm")
+    spaced(cfg["name"], 1312, FF("Poppins-Bold.ttf", 22)); spaced(cfg["tag"], 1338, FF("Poppins-Bold.ttf", 17))
+    S.infinity(d.d, s2(70), s2(1315), s2(15), S.GOLD, s2(5))
+    d.text((97, 1305), "INFINITE", font=S.F("ExtraBold", s2(22)), fill=(255, 255, 255), anchor="lm"); d.text((97, 1327), "SPORT", font=S.F("ExtraBold", s2(22)), fill=S.GOLD, anchor="lm")
     return im.convert("RGB")
