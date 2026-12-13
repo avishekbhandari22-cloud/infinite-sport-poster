@@ -1,0 +1,49 @@
+name: Sports Premier tables
+# Sports Premier (FootballforLife99): own black-and-gold pictures and captions.
+# Started by post.yml about 8 minutes after Infinite Sport posts, by the night timer for UEFA tables, or by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      only: { description: "league codes, e.g. eng.1,esp.1 (uefa.champions, uefa.europa, uefa.europa.conf too)", default: "" }
+      dry_run: { description: "true = build only, do not post", default: "true" }
+      delay_minutes: { description: "wait this many minutes first", default: "0" }
+      force: { description: "true = post even if this matchweek was already posted", default: "false" }
+permissions:
+  contents: write
+concurrency:
+  group: sports-premier
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Wait
+        if: ${{ inputs.delay_minutes != '0' }}
+        run: sleep $(( ${{ inputs.delay_minutes }} * 60 ))
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Build and post
+        env:
+          FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+        run: python sp_post.py --only "${{ inputs.only }}" ${{ inputs.dry_run == 'true' && '--dry-run' || '' }} ${{ inputs.force == 'true' && '--force' || '' }}
+      - name: Save what was posted
+        if: ${{ always() && inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add state/posted_sp.json 2>/dev/null || exit 0
+          git commit -qm "Sports Premier posted: ${{ inputs.only }}" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
+      - name: Publish preview pictures (dry run only)
+        if: ${{ inputs.dry_run == 'true' }}
+        run: |
+          mkdir -p /tmp/prev && cp out/*_sp_main.png out/*_sp_caption.txt /tmp/prev/ || true
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git checkout -q --orphan preview-sp
+          git rm -rfq .
+          cp /tmp/prev/* .
+          git add -A && git commit -qm "Sports Premier preview" && git push -f origin preview-sp
