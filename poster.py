@@ -20,7 +20,7 @@ CFG = {
     "tur.1": dict(title=["TURKISH", "SÜPER LIG"], style="it", sw=372, sep=416, tx=464, ty=[70, 150], sy=219, tag="DAHA FAZLASI İÇİN", name="TRENDYOL SÜPER LİG",
                   panel=(344, 272, 1064, 1242), cols=(398, 481, 535, 802, 895, 1001), **ORANGE),
     "esp.1": dict(title=["LALIGA"], style="it", sw=340, sep=368, tx=424, ty=[92], sy=190, tag="MORE THAN A LEAGUE", name="LALIGA",
-                  panel=(329, 247, 1064, 1239), cols=(384, 462, 517, 802, 897, 1001), **PURPLE),
+                  panel=(329, 247, 1064, 1239), cols=(384, 462, 517, 802, 897, 1001), **RED),  # Dec 13: LaLiga back to its own red
     "ger.1": dict(title=["BUNDESLIGA"], style="it", sw=335, sep=358, tx=395, ty=[101], sy=183, tag="MORE THAN FOOTBALL", name="BUNDESLIGA",
                   panel=(299, 258, 1056, 1239), cols=(346, 424, 481, 795, 893, 996), **RED),
 }
