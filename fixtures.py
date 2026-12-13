@@ -166,38 +166,51 @@ def render(lg, ms, mw=None, results=False, progress=False):
     for k, lst in days:
         # bright gold date bar across the card width
         # centred yellow date tab, so it stands out from the purple background
-        d.rounded_rectangle([z(190), z(y + 6), WW - z(190), z(y + DH - 2)], z(22), fill=(0, 0, 0))
-        d.rounded_rectangle([z(190), z(y + 2), WW - z(190), z(y + DH - 4)], z(22), fill=(255, 224, 40), outline=(255, 255, 255), width=z(5))
+        d.rounded_rectangle([z(230), z(y + 6), WW - z(230), z(y + DH - 2)], z(22), fill=(0, 0, 0))
+        d.rounded_rectangle([z(230), z(y + 2), WW - z(230), z(y + DH - 4)], z(22), fill=(250, 214, 30))
+        for yy in range(z(y + 2) + z(3), z(y + DH - 4) - z(3)):
+            k2 = (yy - z(y + 2)) / max(1, z(DH - 6)); xx = z(230) + z(22)
+            d.line([(xx, yy), (WW - xx, yy)], fill=grad((255, 236, 90), (240, 190, 0), k2))
+        d.rounded_rectangle([z(230), z(y + 2), WW - z(230), z(y + DH - 4)], z(22), outline=(255, 245, 180), width=z(3))
         d.text((WW // 2, z(y + DH / 2) + z(1)), k.strftime("%A %d %B").upper(), font=F("ExtraBold", z(38)), fill=(10, 4, 30), anchor="mm")
         y += DH + GAPD / 2
         for m in lst:
+            # Dec 2026 (Amisha): every matchweek picture uses the Champions League results look -
+            # dark navy bar per game, crest at each edge, big white names, WHITE score/time box with black digits
             box = Image.new("RGBA", (WW, HH), (0, 0, 0, 0)); bd = ImageDraw.Draw(box)
-            bd.rounded_rectangle([z(30), z(y + (4 if lg == UCL else 3)), WW - z(30), z(y + RH - (4 if lg == UCL else 3))], z(18), fill=(10, 6, 38, 240), outline=(150, 110, 240, 255), width=z(2))
-            im.alpha_composite(box); d = ImageDraw.Draw(im); cy = z(y + RH / 2)
-            for (x, logo, name) in ((90, m["hl"], m["h"]), (W - 90, m["al"], m["a"])):
+            x0, x1, ya, yb = z(22), WW - z(22), z(y + 4), z(y + RH - 4)
+            for yy in range(ya, yb):
+                k2 = (yy - ya) / max(1, yb - ya)
+                bd.line([(x0 + z(14), yy), (x1 - z(14), yy)], fill=grad((22, 26, 78), (8, 10, 40), k2) + (245,))
+            bd.rounded_rectangle([x0, ya, x1, yb], z(16), outline=(140, 150, 230, 255), width=z(2))
+            mask = Image.new("L", (WW, HH), 0); ImageDraw.Draw(mask).rounded_rectangle([x0, ya, x1, yb], z(16), fill=255)
+            fillim = Image.new("RGBA", (WW, HH), (0, 0, 0, 0)); fd = ImageDraw.Draw(fillim)
+            for yy in range(ya, yb):
+                k2 = (yy - ya) / max(1, yb - ya)
+                fd.line([(x0, yy), (x1, yy)], fill=grad((24, 28, 84), (8, 10, 40), k2) + (245,))
+            im.paste(fillim, (0, 0), mask); im.alpha_composite(box); d = ImageDraw.Draw(im); cy = z(y + RH / 2)
+            for (x, logo, name) in ((80, m["hl"], m["h"]), (W - 80, m["al"], m["a"])):
                 lg_im = sp.fetch_logo(logo, 400) if logo else None
                 if not put_logo(im, z(x), cy, z(lr), lg_im, z(lr * 1.72), z(3)):
                     initials(d, z(x), cy, name, z(lr * 1.6))
                 d = ImageDraw.Draw(im)
-            for (x, name, anc) in ((150, m["h"], "lm"), (W - 150, m["a"], "rm")):
+            for (x, name, anc) in ((140, m["h"], "lm"), (W - 140, m["a"], "rm")):
                 s = nf
-                while d.textlength(name, font=F("ExtraBold", z(s))) > z(300) and s > 18: s -= 1
+                while d.textlength(name, font=F("ExtraBold", z(s))) > z(285) and s > 18: s -= 1
                 d.text((z(x) + z(2), cy + z(3)), name, font=F("ExtraBold", z(s)), fill=(0, 0, 0), anchor=anc)
                 d.text((z(x), cy), name, font=F("ExtraBold", z(s)), fill=WHITE, anchor=anc)
             tt = m["score"] if m.get("score") else ("TBC" if m["tbd"] else m["t"].astimezone(tz).strftime("%H:%M"))
-            played = bool(m.get("score"))  # finished game: gold box with the score; still to play: dark box with the time
-            if played:  # Dec 2026 (v2): wide gold box, very big heavy black digits, so the score reads at a glance on a phone
+            bw, bh = 118, min(RH * 0.36, 34)
+            d.rounded_rectangle([WW // 2 - z(bw / 2 + 4), cy - z(bh) + z(4), WW // 2 + z(bw / 2 + 4), cy + z(bh) + z(4)], z(10), fill=(0, 0, 0))
+            d.rounded_rectangle([WW // 2 - z(bw / 2 + 4), cy - z(bh), WW // 2 + z(bw / 2 + 4), cy + z(bh)], z(10), fill=WHITE, outline=(200, 205, 230), width=z(2))
+            if m.get("score"):
                 hs, as_ = [x.strip() for x in tt.split("-")]
-                bw, bh = 86, RH * 0.5
-                d.rounded_rectangle([WW // 2 - z(bw), cy - z(bh), WW // 2 + z(bw), cy + z(bh)], z(14), fill=(255, 224, 40), outline=WHITE, width=z(5))
-                sf = min(86, RH * 0.94)
-                for xx, tx in ((WW // 2 - z(42), hs), (WW // 2 + z(42), as_)):
-                    d.text((xx, cy + z(2)), tx, font=F("ExtraBold", z(sf)), fill=(0, 0, 0), anchor="mm", stroke_width=z(1), stroke_fill=(0, 0, 0))
-                d.text((WW // 2, cy + z(2)), "-", font=F("ExtraBold", z(sf * 0.6)), fill=(70, 20, 140), anchor="mm", stroke_width=z(1), stroke_fill=(70, 20, 140))
+                sf = min(64, bh * 1.75)
+                for xx, tx in ((WW // 2 - z(36), hs), (WW // 2 + z(36), as_)):
+                    d.text((xx, cy + z(1)), tx, font=F("ExtraBold", z(sf)), fill=(10, 10, 20), anchor="mm")
+                d.text((WW // 2, cy + z(1)), "-", font=F("ExtraBold", z(sf * 0.8)), fill=(10, 10, 20), anchor="mm")
             else:
-                d.rounded_rectangle([WW // 2 - z(66), cy - z(RH * 0.27), WW // 2 + z(66), cy + z(RH * 0.27)], z(12),
-                                    fill=(25, 12, 70), outline=GOLD, width=z(3))
-                d.text((WW // 2, cy + z(1)), tt, font=F("ExtraBold", z(tf)), fill=GOLD, anchor="mm")
+                d.text((WW // 2, cy + z(1)), tt, font=F("ExtraBold", z(min(44, bh * 1.25))), fill=(40, 20, 110), anchor="mm")
             y += RH
         y += GAPD / 2
     d.rectangle([0, HH - z(STRIP), WW, HH], fill=(10, 6, 40))
