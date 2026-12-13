@@ -25,23 +25,48 @@ def caption(lg, rows, mw, cup):
     return f"{head}\n\n{medals}\n\n{lead}\n\n{random.choice(CLOSE)}\n\n#SportsPremier #{TAG[lg]} #Football"
 
 
+def engage(lg, pid, groups, token):
+    """Same as Infinite Sport: the Page likes its own post, then adds its comments (English, then the local language)."""
+    try:
+        sp.fb_like(pid, token); print(f"[{lg}] liked")
+    except Exception as e:
+        print(f"[{lg}] like failed: {e}", file=sys.stderr)
+    try:
+        comments = sp.make_comments(lg, groups)
+    except Exception as e:
+        print(f"[{lg}] no comments: {e}", file=sys.stderr); comments = []
+    for lang, text in comments:
+        time.sleep(3)
+        try:
+            sp.fb_comment_text(pid, token, text); print(f"[{lg}] comment [{lang}] posted")
+        except Exception as e:
+            print(f"[{lg}] comment [{lang}] failed: {e}", file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", required=True, help="league codes, e.g. eng.1,esp.1")
+    ap.add_argument("--only", default="", help="league codes, e.g. eng.1,esp.1")
     ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--force", action="store_true")
     ap.add_argument("--gap", type=int, default=45)
+    ap.add_argument("--engage", default="", help="like + comment on already-posted posts: league=post_id,league=post_id")
     a = ap.parse_args()
     page, token = os.environ.get("FB_PAGE_ID_SP"), os.environ.get("FB_PAGE_TOKEN_SP")
     live = not a.dry_run and page and token
     if not a.dry_run and not live:
         print("FB_PAGE_ID_SP / FB_PAGE_TOKEN_SP not set yet - building pictures only")
     st = json.load(open(STATE)) if os.path.exists(STATE) else {}
+    if a.engage:  # one-off: like + comment on posts that are already up
+        for pair in a.engage.split(","):
+            lg, pid = pair.split("=")
+            groups = sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))
+            engage(lg, pid, groups, token)
+        return
     os.makedirs("out", exist_ok=True); n = 0
     for lg in [x.strip() for x in a.only.split(",") if x.strip()]:
         if lg not in SP.SPCFG:
             print(f"[{lg}] no Sports Premier design - skipped"); continue
         try:
-            js = sp.http_json(sp.ESPN.format(lg=lg)); rows = sp.parse_standings(js)[0]["rows"]
+            js = sp.http_json(sp.ESPN.format(lg=lg)); groups = sp.parse_standings(js); rows = groups[0]["rows"]
             season = js.get("season", {}).get("displayName", "") if isinstance(js.get("season"), dict) else ""
             mw = max(r["mp"] for r in rows); cup = bool(SP.SPCFG[lg].get("cup"))
             img = SP.render_sp(lg, rows, sp.fetch_logo, season)
@@ -58,7 +83,8 @@ def main():
             res = sp.fb_post_photo(page, token, sp.to_png(img), cap)
         except Exception as e:
             print(f"[{lg}] ERROR posting: {e}", file=sys.stderr); continue
-        n += 1; print(f"[{lg}] posted on Sports Premier: {res.get('post_id') or res.get('id')}")
+        n += 1; pid = res.get('post_id') or res.get('id'); print(f"[{lg}] posted on Sports Premier: {pid}")
+        engage(lg, pid, groups, token)
         st.setdefault(lg, []).append(key); st[lg] = st[lg][-40:]
         os.makedirs("state", exist_ok=True); json.dump(st, open(STATE, "w"), indent=1)
 
