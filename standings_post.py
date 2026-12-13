@@ -719,8 +719,18 @@ def cross_engage(post_id, lg):
 
 
 def to_png(img):
+    """Facebook-ready PNG: exactly 1080 wide (FB's own size, so it doesn't resize it again),
+    sharpened after the HD downscale, and kept under 1 MB so FB keeps it as PNG instead of JPEG."""
+    from PIL import ImageFilter
+    img = img.convert("RGB")
+    if img.width > 1080:
+        img = img.resize((1080, round(img.height * 1080 / img.width)), Image.LANCZOS)
+        img = img.filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
     b = io.BytesIO()
-    img.save(b, "PNG", optimize=True)
+    img.save(b, "PNG", compress_level=9)
+    if b.tell() > 990_000:
+        b = io.BytesIO()
+        img.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(b, "PNG", compress_level=9)
     return b.getvalue()
 
 
