@@ -9,7 +9,7 @@ W, H = 1080, 1350
 HERE = os.path.dirname(os.path.abspath(__file__))
 FD = os.path.join(HERE, "fonts") + os.sep
 GOLDY = (255, 236, 0)
-MODE = "trophy"  # "front" = table over a faded trophy; "trophy" = trophy fully visible on the left
+MODE = "front"  # "front" = table over a faded trophy; "trophy" = trophy fully visible on the left
 ORANGE = dict(acc=(255, 150, 40), hi=(168, 84, 8), c1=(10, 6, 4), c2=(52, 26, 6), ray=(70, 36, 8), hue=0.075)
 RED = dict(acc=(240, 40, 50), hi=(200, 20, 34), c1=(8, 3, 6), c2=(60, 6, 14), ray=(110, 12, 22))
 PURPLE = dict(acc=(120, 70, 255), hi=(88, 40, 190), c1=(8, 6, 40), c2=(28, 12, 88), ray=(70, 24, 150), hue=0.76)
