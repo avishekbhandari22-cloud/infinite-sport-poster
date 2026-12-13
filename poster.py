@@ -137,7 +137,7 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
     while sx + 24 + d.textlength(mt, font=mf) > 1062 and mf.size / K > 28: mf = FF("Poppins-Bold.ttf", mf.size / K - 2)
     d.text((sx + 24, sy), mt, font=mf, fill=GOLDY, anchor="lm")
     # ---- panel
-    _, Y0, _, _ = cfg["panel"]; X0, X1, Y1 = (120 if MODE == "front" else 232), 1060, 1284
+    _, Y0, _, _ = cfg["panel"]; X0, X1, Y1 = (34 if MODE == "front" else 232), 1060, 1284
     cfg = dict(cfg, cols=(X0 + 44, X0 + 112, X0 + 158, X1 - 262, X1 - 160, X1 - 58))
     pn = Image.new("RGBA", im.size, (0, 0, 0, 0)); pd = SD(pn)
     gl = Image.new("RGBA", im.size, (0, 0, 0, 0)); gd_ = SD(gl)
@@ -177,6 +177,9 @@ def render_poster(lg, rows, fetch, season="", matchweek=None):
         if logo is not None:
             e = S.trim(logo); k = min(s2(lr * 2) / e.width, s2(lr * 2) / e.height)
             e = e.resize((max(1, int(e.width * k)), max(1, int(e.height * k))), Image.LANCZOS)
+            px = [p for p in e.resize((24, 24)).getdata() if p[3] > 128]
+            if px and sum(0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2] for p in px) / len(px) < 70:  # dark crest (Spurs, Juventus): white disc behind it
+                d.ellipse([clogo - lr * 1.12, cy - lr * 1.12, clogo + lr * 1.12, cy + lr * 1.12], fill=(242, 242, 246))
             im.alpha_composite(e, (int(s2(clogo) - e.width / 2), int(s2(cy) - e.height / 2)))
         else:
             S.put_logo(im, s2(clogo), s2(cy), s2(lr * 0.9), None, s2(lr), 2); d = SD(im); S.initials(d.d, s2(clogo), s2(cy), name, s2(lr * 1.6))
