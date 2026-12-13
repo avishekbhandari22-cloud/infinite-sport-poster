@@ -75,6 +75,11 @@ jobs:
           git commit -qm "posted: ${{ steps.chk.outputs.ready }}" || exit 0
           for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
           exit 1
+      - name: Start Sports Premier (its own pictures, about 8 minutes later)
+        if: ${{ !cancelled() && steps.chk.outputs.ready != '' && inputs.dry_run != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run sp.yml --repo "${{ github.repository }}" --ref main -f only="${{ steps.chk.outputs.ready }}" -f dry_run=false -f delay_minutes=8 || true
       - name: Start the next league's run
         if: ${{ !cancelled() && inputs.chain == 'true' && contains(inputs.only, ',') }}
         env:
