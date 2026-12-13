@@ -11,7 +11,7 @@ W, H = 1080, 1350
 # league -> title lines, title style, footer name, photo width, cut (where the reference table started), logo band height
 SPCFG = {
     "eng.1": dict(title=["Premier League"], style="up", name="PREMIER LEAGUE", sw=300, cut=252, tb=270),
-    "esp.1": dict(title=["LALIGA"], style="it", name="LALIGA", sw=340, cut=325, tb=270),
+    "esp.1": dict(title=["LALIGA"], style="it", name="LALIGA", sw=340, cut=325, tb=270, bot=360, sat=0.95, bg=((200, 22, 38), (112, 6, 18)), stripe=(90, 20, 10)),  # Dec 13: hide the 2nd logo at the bottom, calmer red
     "ger.1": dict(title=["BUNDESLIGA"], style="it", name="BUNDESLIGA", sw=335, cut=295, tb=270),
     "tur.1": dict(title=["TURKISH", "SÜPER LIG"], style="it", name="TRENDYOL SÜPER LİG", sw=372, cut=340, tb=320),
     "ita.1": dict(title=["SERIE A"], style="it", name="SERIE A", sw=335, cut=327, tb=330),
@@ -33,14 +33,14 @@ def _bg(lg, cut, tb):
     if not os.path.exists(p): return None
     im = Image.new("RGB", (s(W), s(H))); d = ImageDraw.Draw(im)
     for y in range(s(H)):  # lighter charcoal-to-bronze, not near-black
-        d.line([(0, y), (s(W), y)], fill=S.grad((16, 16, 34), (110, 66, 6), min(1, y / s(H) * 1.1)))
+        d.line([(0, y), (s(W), y)], fill=S.grad(*SPCFG.get(lg, {}).get("bg", ((16, 16, 34), (110, 66, 6))), min(1, y / s(H) * 1.1)))
     ac = Image.new("RGB", (s(W), s(H))); ad = ImageDraw.Draw(ac)
     for x0, w in ((60, 30), (130, 18), (190, 44)):
-        ad.polygon([(s(x0), 0), (s(x0 + w), 0), (s(x0 + w + 170), s(170)), (s(x0 + 170), s(170))], fill=(80, 60, 16))
+        ad.polygon([(s(x0), 0), (s(x0 + w), 0), (s(x0 + w + 170), s(170)), (s(x0 + 170), s(170))], fill=SPCFG.get(lg, {}).get("stripe", (80, 60, 16)))
     im = ImageChops.add(im, ac.filter(ImageFilter.GaussianBlur(s(5)))).convert("RGBA")
     st = Image.open(p).convert("RGB")
     st = st.resize((round(st.width * s(H) / st.height), s(H)), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2))
-    st = ImageEnhance.Contrast(ImageEnhance.Color(st).enhance(1.3)).enhance(1.08)
+    st = ImageEnhance.Contrast(ImageEnhance.Color(st).enhance(SPCFG.get(lg, {}).get("sat", 1.3))).enhance(1.08)
     sw = st.width; cut = s(cut); tb = s(tb); fe = s(48)
     def feather(img):
         m = Image.new("L", img.size, 255); md = ImageDraw.Draw(m)
@@ -49,7 +49,8 @@ def _bg(lg, cut, tb):
     body = st.crop((0, 0, cut, s(H)))  # the photo's right edge shows part of the reference table: drop it
     vb = Image.new("L", body.size, 255); vd = ImageDraw.Draw(vb); f6 = s(60)
     for y in range(tb): vd.line([(0, y), (body.width, y)], fill=0 if y < tb - f6 else int(255 * (y - tb + f6) / f6))
-    for y in range(s(H) - s(170), s(H)): vd.line([(0, y), (body.width, y)], fill=max(0, int(255 * (s(H) - s(70) - y) / s(100))))
+    bot = SPCFG.get(lg, {}).get("bot", 170)
+    for y in range(s(H) - s(bot), s(H)): vd.line([(0, y), (body.width, y)], fill=max(0, min(255, int(255 * (s(H) - s(bot - 100) - y) / s(100)))))
     im.paste(body, (s(W) - body.width, 0), ImageChops.multiply(feather(body), vb))
     top = st.crop((0, 0, sw, tb)); tv = Image.new("L", top.size, 255); td = ImageDraw.Draw(tv)
     for y in range(tb - f6, tb): td.line([(0, y), (sw, y)], fill=int(255 * (tb - y) / f6))
