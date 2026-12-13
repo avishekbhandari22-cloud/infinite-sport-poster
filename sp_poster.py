@@ -21,7 +21,7 @@ SPCFG = {
     "uefa.europa": dict(title=["EUROPA", "LEAGUE"], style="it", name="UEFA EUROPA LEAGUE", tw=400, sw=338, cut=330, tb=390, cup=True),
     "uefa.europa.conf": dict(title=["CONFERENCE", "LEAGUE"], style="it", name="UEFA CONFERENCE LEAGUE", tw=412, sw=360, cut=352, tb=390, cup=True),
 }
-GOLD = (240, 192, 74); GOLD2 = (172, 122, 30); CREAM = (255, 240, 200)
+GOLD = (255, 198, 40); GOLD2 = (210, 136, 12); CREAM = (255, 240, 200)  # Dec 13: richer, more saturated gold; CREAM = (255, 240, 200)
 K = 2                      # draw everything at 2x: 2160 x 2700
 W, H = 1080, 1350          # layout units
 def s(v): return int(round(v * K))
@@ -33,14 +33,14 @@ def _bg(lg, cut, tb):
     if not os.path.exists(p): return None
     im = Image.new("RGB", (s(W), s(H))); d = ImageDraw.Draw(im)
     for y in range(s(H)):  # lighter charcoal-to-bronze, not near-black
-        d.line([(0, y), (s(W), y)], fill=S.grad((20, 22, 30), (58, 44, 20), min(1, y / s(H) * 1.1)))
+        d.line([(0, y), (s(W), y)], fill=S.grad((16, 16, 34), (110, 66, 6), min(1, y / s(H) * 1.1)))
     ac = Image.new("RGB", (s(W), s(H))); ad = ImageDraw.Draw(ac)
     for x0, w in ((60, 30), (130, 18), (190, 44)):
         ad.polygon([(s(x0), 0), (s(x0 + w), 0), (s(x0 + w + 170), s(170)), (s(x0 + 170), s(170))], fill=(80, 60, 16))
     im = ImageChops.add(im, ac.filter(ImageFilter.GaussianBlur(s(5)))).convert("RGBA")
     st = Image.open(p).convert("RGB")
     st = st.resize((round(st.width * s(H) / st.height), s(H)), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2))
-    st = ImageEnhance.Color(st).enhance(0.85)
+    st = ImageEnhance.Contrast(ImageEnhance.Color(st).enhance(1.3)).enhance(1.08)
     sw = st.width; cut = s(cut); tb = s(tb); fe = s(48)
     def feather(img):
         m = Image.new("L", img.size, 255); md = ImageDraw.Draw(m)
@@ -128,7 +128,7 @@ def render_sp(lg, rows, fetch, season="", matchweek=None):
             im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(s(9))))
             g2 = Image.new("RGBA", im.size, (0, 0, 0, 0)); gd2 = ImageDraw.Draw(g2)
             for k in range(s(RH - 5)):
-                gd2.line([(s(X0 + 6), s(y + 3) + k), (s(X1 - 6), s(y + 3) + k)], fill=S.grad((255, 226, 120), (226, 160, 40), k / s(RH - 5)) + (255,))
+                gd2.line([(s(X0 + 6), s(y + 3) + k), (s(X1 - 6), s(y + 3) + k)], fill=S.grad((255, 222, 80), (240, 150, 0), k / s(RH - 5)) + (255,))
             m = Image.new("L", im.size, 0); ImageDraw.Draw(m).rounded_rectangle([s(X0 + 6), s(y + 3), s(X1 - 6), s(y + RH - 2)], s(10), fill=255)
             im.paste(g2, (0, 0), m); d = ImageDraw.Draw(im)
         elif i > 1:
@@ -156,4 +156,5 @@ def render_sp(lg, rows, fetch, season="", matchweek=None):
     d.text((s(80), s(1302)), "SPORTS", font=S.F("ExtraBold", s(22)), fill=(255, 255, 255), anchor="lm")
     d.text((s(80), s(1326)), "PREMIER", font=S.F("ExtraBold", s(22)), fill=GOLD, anchor="lm")
     d.text((s((X0 + X1) // 2 + 60), s(1314)), cfg["name"] + "  •  LIVE TABLE", font=FP("Poppins-Bold.ttf", 20), fill=CREAM, anchor="mm")
-    return im.convert("RGB")
+    im = im.convert("RGB")
+    return ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.12)).enhance(1.04)  # Dec 13: final +12% colour pop
