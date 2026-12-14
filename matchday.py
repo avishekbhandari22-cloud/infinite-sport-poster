@@ -179,6 +179,35 @@ def ronaldo_line(rows):
             f"{lead['pts'] - r['pts']} behind leaders {lead['team']}.")
 
 
+def today_caption(sp, lg, groups):
+    """Table caption that asks about the league's matches later today (Nepal day), built only from ESPN data."""
+    from zoneinfo import ZoneInfo
+    npt = ZoneInfo("Asia/Kathmandu"); now = dt.datetime.now(dt.timezone.utc)
+    rows = groups[0]["rows"]; pos = {r["team"]: (i + 1, r["pts"]) for i, r in enumerate(rows)}
+    games = []
+    for d in {now.strftime("%Y%m%d"), (now + dt.timedelta(hours=12)).strftime("%Y%m%d")}:
+        for ev in http_json(SB.format(lg=lg, d=d)).get("events", []):
+            ko = dt.datetime.fromisoformat(ev["date"].replace("Z", "+00:00"))
+            if not (now < ko < now + dt.timedelta(hours=16)):  # matches still to come in the next 16 hours
+                continue
+            c = {x["homeAway"]: x["team"] for x in ev["competitions"][0]["competitors"]}
+            games.append((ko, c["home"], c["away"]))
+    if not games or len(rows) < 3:
+        return None
+    games = sorted({g[0].isoformat() + g[1]["displayName"]: g for g in games}.values(), key=lambda g: g[0])
+    title = sp.LEAGUES[lg]["short"]
+    def nm(t):
+        n = t["displayName"]; p = pos.get(n) or pos.get(t.get("shortDisplayName", ""))
+        return f"{n} ({p[0]}{'st' if p[0] % 10 == 1 and p[0] != 11 else 'nd' if p[0] % 10 == 2 and p[0] != 12 else 'rd' if p[0] % 10 == 3 and p[0] != 13 else 'th'}, {p[1]} pts)" if p else n
+    out = [f"\U0001F3C6 {title} table before today's match{'es' if len(games) > 1 else ''}", ""]
+    out += [f"{m} {r['team']} \u2013 {r['pts']} pts" for m, r in zip(("\U0001F947", "\U0001F948", "\U0001F949"), rows[:3])]
+    out.append("")
+    for ko, h, a in games:
+        out.append(f"\u26BD {nm(h)} vs {nm(a)} \u2013 {ko.astimezone(npt):%-I:%M %p} Nepal time")
+    out += ["", "What will happen today? Drop your score prediction in the comments \U0001F447"]
+    return "\n".join(out)
+
+
 def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table", caption="normal"):
     import standings_post as sp  # needs Pillow; only loaded when something is ready
     now = dt.datetime.now(dt.timezone.utc)
@@ -230,6 +259,13 @@ def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table", captio
                     item["caption"] = q
             except Exception as e:
                 print(f"[{lg}] question caption failed ({e}); keeping the normal caption", file=sys.stderr)
+        if caption == "today":  # Amisha (14 Dec 2026): table + "what will happen in today's match?" caption
+            try:
+                q = today_caption(sp, lg, sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg))))
+                if q:
+                    item["caption"] = q
+            except Exception as e:
+                print(f"[{lg}] today caption failed ({e}); keeping the normal caption", file=sys.stderr)
         if ronaldo and lg == "ksa.1":
             line = ronaldo_line(sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))[0]["rows"])
             if line:
@@ -288,7 +324,7 @@ def main():
     ap.add_argument("--gap", type=int, default=20, help="seconds between posts")
     ap.add_argument("--ronaldo", action="store_true", help="add the Ronaldo / Al Nassr line to the Saudi caption")
     ap.add_argument("--style", default="table", choices=["table", "titlerace"], help="picture style")
-    ap.add_argument("--caption", default="normal", choices=["normal", "question"], help="question = Who will win the league? caption")
+    ap.add_argument("--caption", default="normal", choices=["normal", "question", "today"], help="question = Who will win the league? caption")
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc)
     leagues = [x for x in a.only.split(",") if x in LEAGUE_TZ] if a.only else ORDER  # keeps the given order
