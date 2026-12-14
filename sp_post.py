@@ -49,6 +49,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--force", action="store_true")
     ap.add_argument("--gap", type=int, default=45)
     ap.add_argument("--engage", default="", help="like + comment on already-posted posts: league=post_id,league=post_id")
+    ap.add_argument("--note", default="", help="extra opening line(s) for the caption, e.g. a big result")
     a = ap.parse_args()
     page, token = os.environ.get("FB_PAGE_ID_SP"), os.environ.get("FB_PAGE_TOKEN_SP")
     live = not a.dry_run and page and token
@@ -73,6 +74,7 @@ def main():
         except Exception as e:
             print(f"[{lg}] ERROR building: {e}", file=sys.stderr); continue
         cap = caption(lg, rows, mw, cup); key = f"mw{mw}-{sum(r['mp'] for r in rows)}"  # Dec 14: matchweek + games played, so a table updated later in the same matchweek still posts
+        if a.note.strip(): cap = a.note.strip() + "\n\n" + cap
         img.save(f"out/{lg}_sp_main.png"); open(f"out/{lg}_sp_caption.txt", "w").write(cap)
         print(f"[{lg}] built:\n{cap}\n")
         if not live: continue
