@@ -196,6 +196,9 @@ def today_caption(sp, lg, groups):
         return None
     games = sorted({g[0].isoformat() + g[1]["displayName"]: g for g in games}.values(), key=lambda g: g[0])
     title = sp.LEAGUES[lg]["short"]
+    ltz = ZoneInfo(LEAGUE_TZ.get(lg, "UTC"))  # kick-off in the league's own local time (Amisha, 14 Dec)
+    ltn = {"eng.1": "UK", "esp.1": "Spain", "ita.1": "Italy", "ger.1": "Germany", "fra.1": "France",
+           "ksa.1": "Saudi", "tur.1": "Turkish", "usa.1": "US Eastern"}.get(lg, "local")
     def nm(t):
         n = t["displayName"]; p = pos.get(n) or pos.get(t.get("shortDisplayName", ""))
         return f"{n} ({p[0]}{'st' if p[0] % 10 == 1 and p[0] != 11 else 'nd' if p[0] % 10 == 2 and p[0] != 12 else 'rd' if p[0] % 10 == 3 and p[0] != 13 else 'th'}, {p[1]} pts)" if p else n
@@ -203,7 +206,7 @@ def today_caption(sp, lg, groups):
     out += [f"{m} {r['team']} \u2013 {r['pts']} pts" for m, r in zip(("\U0001F947", "\U0001F948", "\U0001F949"), rows[:3])]
     out.append("")
     for ko, h, a in games:
-        out.append(f"\u26BD {nm(h)} vs {nm(a)} \u2013 {ko.astimezone(npt):%-I:%M %p} Nepal time")
+        out.append(f"\u26BD {nm(h)} vs {nm(a)} \u2013 {ko.astimezone(ltz):%H:%M} {ltn} time")
     out += ["", "What will happen today? Drop your score prediction in the comments \U0001F447"]
     return "\n".join(out)
 
