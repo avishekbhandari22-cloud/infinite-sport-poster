@@ -108,6 +108,10 @@ jobs:
                       if f.weekday() == wd and f.hour * 60 + f.minute >= hm and (f.date(), name) not in fired:
                           fired.add((f.date(), name))
                           run("sp.yml", only=only, dry_run="false")
+                  for wd, hm, name, only in [(3, 335, "thu-ucl-fa", "uefa.champions"), (4, 270, "fri-uel-fa", "uefa.europa"), (4, 300, "fri-uecl-fa", "uefa.europa.conf")]:   # Futbol Arena, 20 min after Infinite Sport
+                      if f.weekday() == wd and f.hour * 60 + f.minute >= hm and (f.date(), name) not in fired:
+                          fired.add((f.date(), name))
+                          run("fa.yml", only=only, dry_run="false")
               for wd, hm, name, inputs in weekly:
                   if f.weekday() == wd and f.hour * 60 + f.minute >= hm and (f.date(), name) not in fired:
                       fired.add((f.date(), name))

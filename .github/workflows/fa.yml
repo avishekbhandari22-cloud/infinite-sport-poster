@@ -1,0 +1,51 @@
+name: Futbol Arena tables
+# Futbol Arena (futbolarena.tables): top match + league table pictures, full table pinned in the comments, then like + comments.
+# Started by post.yml about 15 minutes after Infinite Sport posts a league, by the night timer for UEFA tables, or by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      only: { description: "league codes, e.g. eng.1,esp.1 (uefa.champions, uefa.europa, uefa.europa.conf too)", default: "" }
+      dry_run: { description: "true = build only, do not post", default: "true" }
+      delay_minutes: { description: "wait this many minutes first", default: "0" }
+      force: { description: "true = post even if this table was already posted", default: "false" }
+      note: { description: "optional first line(s) of the caption", default: "" }
+permissions:
+  contents: write
+concurrency:
+  group: futbol-arena
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Wait
+        if: ${{ inputs.delay_minutes != '0' }}
+        run: sleep $(( ${{ inputs.delay_minutes }} * 60 ))
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Build and post
+        env:
+          FB_PAGE_ID_FA: ${{ secrets.FB_PAGE_ID_FA }}
+          FB_PAGE_TOKEN_FA: ${{ secrets.FB_PAGE_TOKEN_FA }}
+          NOTE: ${{ inputs.note }}
+        run: python fa_post.py --only "${{ inputs.only }}" ${{ inputs.dry_run == 'true' && '--dry-run' || '' }} ${{ inputs.force == 'true' && '--force' || '' }} --note "$NOTE"
+      - name: Save what was posted
+        if: ${{ always() && inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add state/posted_fa.json 2>/dev/null || exit 0
+          git commit -qm "Futbol Arena posted: ${{ inputs.only }}" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
+      - name: Publish preview pictures (dry run only)
+        if: ${{ inputs.dry_run == 'true' }}
+        run: |
+          mkdir -p /tmp/prev && cp out/*_fa_*.png out/*_fa_caption.txt /tmp/prev/ || true
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git checkout -q --orphan preview-fa
+          git rm -rfq .
+          cp /tmp/prev/* .
+          git add -A && git commit -qm "Futbol Arena preview" && git push -f origin preview-fa
