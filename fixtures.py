@@ -4,7 +4,7 @@ python fixtures.py --lg esp.1 [--dry-run]
 Takes the next round from ESPN: every scheduled match within 4 days of the first upcoming kick-off.
 Caption in English; comments in the league's local language (if any) and always in Turkish.
 """
-import argparse, datetime as dt, os, sys, time
+import argparse, datetime as dt, os, sys
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageFilter
 import standings_post as sp
@@ -143,12 +143,9 @@ def render(lg, ms, mw=None, results=False, progress=False):
     title = " ".join(st["lines"]); sz = 66
     while d.textlength(title, font=PF(z(sz))) > z(640) and sz > 30: sz -= 2
     d.text((z(172), z(66)), title, font=PF(z(sz)), fill=WHITE, anchor="lm")
-    if BRAND["fa"]:
-        d.ellipse([z(852), z(40), z(892), z(80)], fill=WHITE); ball(d, z(872), z(60), z(17))
-    else:
-        infinity(d, z(872), z(60), z(20), GOLD, z(6))
-    d.text((z(910), z(46)), BRAND["top1"], font=F("ExtraBold", z(30)), fill=WHITE, anchor="lm")
-    d.text((z(910), z(76)), BRAND["top2"], font=F("ExtraBold", z(30)), fill=GOLD, anchor="lm")
+    infinity(d, z(872), z(60), z(20), GOLD, z(6))
+    d.text((z(910), z(46)), "INFINITE", font=F("ExtraBold", z(30)), fill=WHITE, anchor="lm")
+    d.text((z(910), z(76)), "SPORT", font=F("ExtraBold", z(30)), fill=GOLD, anchor="lm")
     kind = "RESULTS" if results or (progress and all(m.get("score") for m in ms)) else ("SCORES" if progress else "FIXTURES")
     banner = f"MATCHWEEK {mw} {kind}" if mw else (f"KNOCKOUT {kind}" if knockout(lg, ms[0]["t"]) else f"MATCHWEEK {kind}")
     by0, by1 = z(116), z(170)
@@ -217,7 +214,7 @@ def render(lg, ms, mw=None, results=False, progress=False):
             y += RH
         y += GAPD / 2
     d.rectangle([0, HH - z(STRIP), WW, HH], fill=(10, 6, 40))
-    d.text((WW // 2, HH - z(STRIP) // 2), ("WHICH TEAM WILL ULTIMATELY WIN THE CHAMPIONS LEAGUE?" if lg == UCL else BRAND["follow"]), font=F("ExtraBold", z(26)), fill=GOLD, anchor="mm")
+    d.text((WW // 2, HH - z(STRIP) // 2), ("WHICH TEAM WILL ULTIMATELY WIN THE CHAMPIONS LEAGUE?" if lg == UCL else "FOLLOW INFINITE SPORT FOR MORE UPDATES"), font=F("ExtraBold", z(26)), fill=GOLD, anchor="mm")
     return im.convert("RGB")
 
 
@@ -262,7 +259,7 @@ def texts(lg, ms, results=False, progress=False, mw=None):
         if left:
             cap += "\n\n⏳ Still to play:\n" + "\n".join(
                 f"{m['h']} vs {m['a']} ({m['t'].astimezone(tz):%a %H:%M})" for m in left) + f"\n(times in {zone})"
-        cap += f"\n\nWhich result surprised you most? 👇\n{HASH[lg]} {BRAND["tag"]}"
+        cap += f"\n\nWhich result surprised you most? 👇\n{HASH[lg]} #InfiniteSport"
         trw = f"{mw}. hafta" if mw else "bu hafta"
         com = [("tr", f"⚽ {name} {trw}: {len(done)} maç oynandı" + (f", {len(left)} maç kaldı" if left else "") +
                 ". En çok hangi sonuç sizi şaşırttı? 👇")] if lg == "tur.1" else []
@@ -279,45 +276,18 @@ def texts(lg, ms, results=False, progress=False, mw=None):
         return cap, com
     if results:
         lines = "\n".join(f"{m['h']} {m['score']} {m['a']}" for m in ms)
-        cap = (f"⚽ {name} results\n\n{lines}\n\nWhich result surprised you most? 👇\n{HASH[lg]} {BRAND["tag"]}")
+        cap = (f"⚽ {name} results\n\n{lines}\n\nWhich result surprised you most? 👇\n{HASH[lg]} #InfiniteSport")
         return cap, [("tr", f"⚽ {name} sonuçları: {len(ms)} maç oynandı. En çok hangi sonuç sizi şaşırttı? 👇")] if lg == "tur.1" else []
     bm = big_match(lg, ms)
     d1 = ms[0]["t"].astimezone(tz).strftime("%d %b"); d2 = ms[-1]["t"].astimezone(tz).strftime("%d %b")
     bt = bm["t"].astimezone(tz).strftime("%a %H:%M")
     cap = (f"📅 {name} matchweek fixtures\n\n{len(ms)} games from {d1} to {d2} (kick-off times in {zone}).\n"
            f"🔥 Game of the week: {bm['h']} vs {bm['a']} ({bt})\n\n"
-           f"Who are you backing {'this week' if lg == UCL else 'this weekend'}? Drop your predictions 👇\n{HASH[lg]} {BRAND["tag"]}")
+           f"Who are you backing {'this week' if lg == UCL else 'this weekend'}? Drop your predictions 👇\n{HASH[lg]} #InfiniteSport")
     langs = [l for l in (sp.LOCAL_LANG.get(lg),) if l]
     langs = list(dict.fromkeys(langs))
     com = [(l, LOC[l].format(lg=LGNAME.get(l, {}).get(lg, name), n=len(ms), h=bm["h"], a=bm["a"])) for l in langs]
     return cap, com
-
-
-# Dec 2026 (Amisha): every fixtures / scores / results picture also goes to Futbol Arena with its own name on it
-BRAND_IS = dict(fa=False, top1="INFINITE", top2="SPORT", follow="FOLLOW INFINITE SPORT FOR MORE UPDATES", tag="#InfiniteSport")
-BRAND_FA = dict(fa=True, top1="FUTBOL", top2="ARENA", follow="FOLLOW FUTBOL ARENA FOR MORE UPDATES", tag="#FutbolArena")
-BRAND = dict(BRAND_IS)
-
-
-def fa_mirror(a, build):
-    """Build the same picture again with the Futbol Arena name and post it on Futbol Arena (like + comments too)."""
-    page, token = os.environ.get("FB_PAGE_ID_FA"), os.environ.get("FB_PAGE_TOKEN_FA")
-    if a.dry_run or not page or not token:
-        return
-    BRAND.update(BRAND_FA)
-    try:
-        img, cap, com = build()
-        res = sp.fb_post_photo(page, token, sp.to_png(img), cap)
-        pid = res.get("post_id") or res.get("id"); print(f"[{a.lg}] posted on Futbol Arena {pid}")
-        try: sp.fb_like(pid, token)
-        except Exception as e: print(f"Futbol Arena like failed: {e}", file=sys.stderr)
-        for l, t in com:
-            try: sp.fb_comment_text(pid, token, t); print(f"[{a.lg}] Futbol Arena comment [{l}] posted")
-            except Exception as e: print(f"[{a.lg}] Futbol Arena comment [{l}] failed: {e}", file=sys.stderr)
-    except Exception as e:
-        print(f"[{a.lg}] Futbol Arena post failed: {e}", file=sys.stderr)
-    finally:
-        BRAND.update(BRAND_IS)
 
 
 def main():
@@ -338,20 +308,14 @@ def main():
         img = render(a.lg, ms, mw, progress=True); cap, com = texts(a.lg, ms, progress=True, mw=mw)
         os.makedirs("out", exist_ok=True); img.save(f"out/{a.lg}_progress.png")
         print(f"[{a.lg}] matchweek so far: {sum(1 for m in ms if m.get('score'))}/{len(ms)} played\n{cap}\n" + "\n".join(f"[{l}] {t}" for l, t in com))
-        publish(a, img, cap, com)
-        time.sleep(600)
-        return fa_mirror(a, lambda: (render(a.lg, ms, mw, progress=True),) + tuple(texts(a.lg, ms, progress=True, mw=mw)))
+        return publish(a, img, cap, com)
     ms = fixtures(a.lg, now, a.results)
     if not ms:
         print(f"[{a.lg}] no {'recent results' if a.results else 'upcoming fixtures'} found"); return
-    mw = matchweek(a.lg, ms, a.results)
-    img = render(a.lg, ms, mw, a.results); cap, com = texts(a.lg, ms, a.results)
+    img = render(a.lg, ms, matchweek(a.lg, ms, a.results), a.results); cap, com = texts(a.lg, ms, a.results)
     os.makedirs("out", exist_ok=True); img.save(f"out/{a.lg}_{'results' if a.results else 'fixtures'}.png")
     print(f"[{a.lg}] {len(ms)} fixtures\n{cap}\n" + "\n".join(f"[{l}] {t}" for l, t in com))
     publish(a, img, cap, com)
-    if not a.dry_run and os.environ.get("FB_PAGE_TOKEN_FA"):
-        time.sleep(600)
-    fa_mirror(a, lambda: (render(a.lg, ms, mw, a.results),) + tuple(texts(a.lg, ms, a.results)))
 
 
 def publish(a, img, cap, com):
