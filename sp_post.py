@@ -84,7 +84,8 @@ def main():
         try:
             res = sp.fb_post_photo(page, token, sp.to_png(img), cap)
         except Exception as e:
-            print(f"[{lg}] ERROR posting: {e}", file=sys.stderr); continue
+            detail = e.read().decode("utf-8", "replace")[:400] if hasattr(e, "read") else ""
+            print(f"[{lg}] ERROR posting: {e} {detail}", file=sys.stderr); continue
         n += 1; pid = res.get('post_id') or res.get('id'); print(f"[{lg}] posted on Sports Premier: {pid}")
         engage(lg, pid, groups, token)
         st.setdefault(lg, []).append(key); st[lg] = st[lg][-40:]
