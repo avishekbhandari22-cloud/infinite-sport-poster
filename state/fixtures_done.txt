@@ -48,3 +48,4 @@
 2026-W51 ita.1 progress Mon
 2026-W51 eng.1 progress Mon
 2026-W51 tur.1 progress Mon
+2026-W51 uefa.europa.conf table
