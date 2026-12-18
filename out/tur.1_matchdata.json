@@ -1,0 +1,46 @@
+[
+ {
+  "ev": "401888363",
+  "home": "Amed SFK",
+  "away": "Goztepe",
+  "hid": "132335",
+  "aid": "789",
+  "hs": 3,
+  "as_": 0,
+  "goals": [
+   {
+    "tid": "132335",
+    "player": "Gift Orban",
+    "own": false,
+    "pen": false,
+    "minute": "4'"
+   },
+   {
+    "tid": "132335",
+    "player": "Dia Saba",
+    "own": false,
+    "pen": false,
+    "minute": "10'"
+   },
+   {
+    "tid": "132335",
+    "player": "Gift Orban",
+    "own": false,
+    "pen": false,
+    "minute": "14'"
+   }
+  ],
+  "leaders": {}
+ },
+ {
+  "ev": "401888219",
+  "home": "Kasimpasa",
+  "away": "Fenerbahce",
+  "hid": "6870",
+  "aid": "436",
+  "hs": 0,
+  "as_": 0,
+  "goals": [],
+  "leaders": {}
+ }
+]
