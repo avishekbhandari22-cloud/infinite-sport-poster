@@ -51,3 +51,4 @@
 2026-W51 uefa.europa.conf table
 2026-W51 esp.1
 2026-W51 ger.1
+2026-W51 ita.1
