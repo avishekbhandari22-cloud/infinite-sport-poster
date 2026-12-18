@@ -52,6 +52,14 @@ def main():
     ap.add_argument("--note", default="", help="extra opening line(s) for the caption, e.g. a big result")
     a = ap.parse_args()
     page, token = os.environ.get("FB_PAGE_ID_SP"), os.environ.get("FB_PAGE_TOKEN_SP")
+    if page and token:  # a long-lived user key from Meta's token tool is swapped for this page's own key
+        try:
+            import urllib.request
+            r = json.load(urllib.request.urlopen(f"https://graph.facebook.com/v21.0/{page}?fields=access_token&access_token={token}", timeout=30))
+            token = r.get("access_token") or token
+            print("using the page's own key")
+        except Exception as e:
+            print("page-key swap skipped:", str(e)[:60])
     live = not a.dry_run and page and token
     if not a.dry_run and not live:
         print("FB_PAGE_ID_SP / FB_PAGE_TOKEN_SP not set yet - building pictures only")
