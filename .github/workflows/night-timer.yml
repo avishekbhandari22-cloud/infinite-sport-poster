@@ -65,12 +65,39 @@ jobs:
               except Exception:
                   return []
 
+          def weekly_events(day):
+              """(time, kind, name, inputs) for the weekly posts on `day` (a date in Nepal time)."""
+              ucl_after = "results" if day >= dt.date(2027, 1, 29) else "table"   # knockouts: results; league phase: table
+              wk = [(4, 570, "fri-fixtures", {}),                                                 # Fri 09:30 league fixtures
+                    (6, 360, "sun-progress", {"mode": "progress"}),                               # Sun 06:00 matchweek so far
+                    (0, 360, "mon-progress", {"mode": "progress"}),                               # Mon 06:00 matchweek so far
+                    (0, 840, "mon-ucl", {"leagues": "uefa.champions"}),                          # Mon 14:00 Champions League fixtures
+                    (3, 315, "thu-ucl", {"leagues": "uefa.champions", "mode": ucl_after})]       # Thu 05:15 UCL table / results
+              if day < dt.date(2027, 1, 29):   # Dec 2026 (Amisha): Europa + Conference League tables after the Thursday games (league phase only)
+                  wk += [(4, 250, "fri-uel", {"leagues": "uefa.europa", "mode": "table"}),           # Fri 04:10 Europa League table
+                         (4, 280, "fri-uecl", {"leagues": "uefa.europa.conf", "mode": "table"})]     # Fri 04:40 Conference League table
+              out = [("fixtures.yml", name, inputs, wd, hm) for wd, hm, name, inputs in wk]
+              if day < dt.date(2027, 1, 29):   # Dec 2026 (Amisha): Sports Premier UEFA tables, 10 min after Infinite Sport
+                  out += [("sp.yml", name, {"only": only, "dry_run": "false"}, wd, hm)
+                          for wd, hm, name, only in [(3, 325, "thu-ucl-sp", "uefa.champions"), (4, 260, "fri-uel-sp", "uefa.europa"),
+                                                     (4, 290, "fri-uecl-sp", "uefa.europa.conf")]]
+              base = dt.datetime.combine(day, dt.time(0, 0), tzinfo=NPT)
+              return [(base + dt.timedelta(minutes=hm), wf, name, inputs) for wf, name, inputs, wd, hm in out if day.weekday() == wd]
+
+          CATCH_UP = 3 * 3600   # a weekly post missed by up to 3 h (e.g. a slow hand-over) still starts; the posters skip anything already posted
           fired = set()
           STARTED = now()   # a one-off fires only in the run that was already alive at its time (never twice)
-          # Runs all day: it sleeps until the next night tick (or one-off post) and hands over to a fresh run
-          # before the 6 h job limit, so the chain never depends on GitHub's unreliable schedule.
+          # Runs all day: it sleeps until the next night tick, weekly post or one-off post, and hands over to a fresh
+          # run before the 6 h job limit, so the chain never depends on GitHub's unreliable schedule.
+          # 18 Dec 2026: the weekly posts now count as wake-up times too. Before, a run whose next night tick lay past
+          # its 6 h limit slept straight through to the hand-over and skipped the Friday 09:30 fixtures.
           while True:
               n = now()
+              # weekly posts that are due (within the catch-up window) and not yet started by this run
+              for t, wf, name, inputs in weekly_events(n.date()):
+                  if t <= n and (n - t).total_seconds() <= CATCH_UP and (t.date(), name) not in fired:
+                      fired.add((t.date(), name))
+                      run(wf, **inputs)
               tick = next_tick(n)
               events = [(t, i) for t, i in oneoffs() if t > STARTED and i["at"] not in fired]
               due = [x for x in events if x[0] <= n]
@@ -78,7 +105,9 @@ jobs:
                   fired.add(i["at"])
                   run(i.get("workflow", "post.yml"), **i.get("inputs", {}))
               upcoming = [t for t, i in events if t > n]
-              nxt = min([tick] + upcoming)
+              weekly_next = [t for d in (n.date(), n.date() + dt.timedelta(days=1))
+                             for t, wf, name, inputs in weekly_events(d) if t > n]
+              nxt = min([tick] + upcoming + weekly_next)
               wait = (nxt - n).total_seconds()
               left = LIMIT - (time.time() - START)
               if wait > left:
@@ -86,30 +115,8 @@ jobs:
                   print("Handing over to a fresh timer run before the 6 h limit.", flush=True)
                   run("night-timer.yml")
                   break
-              fr = n.replace(hour=9, minute=30, second=0, microsecond=0)
-              if n.weekday() == 4 and n < fr and n.date() not in fired:
-                  nxt = min(nxt, fr); wait = (nxt - n).total_seconds()
               print(f"next event at {nxt:%H:%M} Nepal (in {int(wait // 60)} min)", flush=True)
               time.sleep(min(max(0, wait), 1800))   # wake at least every 30 min to pick up new one-off posts
               if now() >= tick and tick <= nxt:
                   run("post.yml", only="night", dry_run="false")
-              f = now()   # weekly posts (fixtures.yml skips anything already posted that week)
-              ucl_after = "results" if f.date() >= dt.date(2027, 1, 29) else "table"   # knockouts: results; league phase: table
-              weekly = [(4, 570, "fri-fixtures", {}),                                                 # Fri 09:30 league fixtures
-                        (6, 360, "sun-progress", {"mode": "progress"}),                               # Sun 06:00 matchweek so far
-                        (0, 360, "mon-progress", {"mode": "progress"}),                               # Mon 06:00 matchweek so far
-                        (0, 840, "mon-ucl", {"leagues": "uefa.champions"}),                          # Mon 14:00 Champions League fixtures
-                        (3, 315, "thu-ucl", {"leagues": "uefa.champions", "mode": ucl_after})]       # Thu 05:15 UCL table / results
-              if f.date() < dt.date(2027, 1, 29):   # Dec 2026 (Amisha): Europa + Conference League tables after the Thursday games (league phase only)
-                  weekly += [(4, 250, "fri-uel", {"leagues": "uefa.europa", "mode": "table"}),           # Fri 04:10 Europa League table
-                             (4, 280, "fri-uecl", {"leagues": "uefa.europa.conf", "mode": "table"})]     # Fri 04:40 Conference League table
-              if f.date() < dt.date(2027, 1, 29):   # Dec 2026 (Amisha): Sports Premier UEFA tables, 10 min after Infinite Sport
-                  for wd, hm, name, only in [(3, 325, "thu-ucl-sp", "uefa.champions"), (4, 260, "fri-uel-sp", "uefa.europa"), (4, 290, "fri-uecl-sp", "uefa.europa.conf")]:
-                      if f.weekday() == wd and f.hour * 60 + f.minute >= hm and (f.date(), name) not in fired:
-                          fired.add((f.date(), name))
-                          run("sp.yml", only=only, dry_run="false")
-              for wd, hm, name, inputs in weekly:
-                  if f.weekday() == wd and f.hour * 60 + f.minute >= hm and (f.date(), name) not in fired:
-                      fired.add((f.date(), name))
-                      run("fixtures.yml", **inputs)
           EOF
