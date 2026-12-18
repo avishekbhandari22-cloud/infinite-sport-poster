@@ -70,6 +70,8 @@ jobs:
               echo "$KEY" >> state/fixtures_done.txt
               git add state/fixtures_done.txt && git commit -qm "fixtures: $FIRST $WEEK"
               for i in 1 2 3 4 5 6; do git push -q && break; git fetch -q && git reset -q --hard origin/main && echo "$KEY" >> state/fixtures_done.txt && git add state/fixtures_done.txt && git commit -qm "fixtures: $KEY"; sleep $((RANDOM % 8 + 2)); done
+              # Dec 2026 (Amisha): Sports Premier posts its own version about 10 min later (UEFA table posts are handled by sp.yml)
+              if [ "$MODE" != "table" ]; then gh workflow run sp_matchweek.yml --repo "$GITHUB_REPOSITORY" --ref main -f leagues="$FIRST" -f mode="$MODE" -f delay_minutes=10 -f dry_run=false || true; fi
             else
               NEXT_DELAY=0
             fi
