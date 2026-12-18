@@ -18,7 +18,7 @@ LEAGUE_LOGO = "https://a.espncdn.com/i/leaguelogos/soccer/500/{id}.png"
 
 TR = {"Fenerbahce": "Fenerbahçe", "Kasimpasa": "Kasımpaşa", "Besiktas": "Beşiktaş", "Basaksehir": "Başakşehir",
       "Istanbul Basaksehir": "Başakşehir", "Goztepe": "Göztepe", "Caykur Rizespor": "Çaykur Rizespor", "Rizespor": "Rizespor",
-      "Genclerbirligi": "Gençlerbirliği", "Fatih Karagumruk": "Karagümrük", "Karagumruk": "Karagümrük", "Eyupspor": "Eyüpspor",
+      "Genclerbirligi": "Gençlerbirliği", "Genclerbirli": "Gençlerbirliği", "Istanbul BB": "Başakşehir", "Fatih Karagumruk": "Karagümrük", "Karagumruk": "Karagümrük", "Eyupspor": "Eyüpspor",
       "Amed SFK": "Amedspor", "Amedspor": "Amedspor", "Gaziantep FK": "Gaziantep", "Kayserispor": "Kayserispor"}
 IT = {"Internazionale": "Inter", "Inter Milan": "Inter", "AS Roma": "Roma", "Milan": "Milan", "AC Milan": "Milan",
       "Hellas Verona": "Verona"}

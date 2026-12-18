@@ -209,9 +209,9 @@ def caption_sp(lg, m, f, others):
     me, opp, mg, og = f["me"], f["opp"], f["mg"], f["og"]
     verdict = "WIN" if mg > og else ("DRAW" if mg == og else "DEFEAT")
     lines = [f"🏁 {f['score']} | {NICE[lg]}", "", f"{verdict} for {me} against {opp}."]
-    allg = [g for g in (m["hgoals"] + m["agoals"])]
-    if allg:
-        lines.append("Scorers: " + ", ".join(allg) + ".")
+    parts = [f"{RC.nice(lg, m[side])} – " + ", ".join(m[side[0] + "goals"]) for side in ("home", "away") if m[side[0] + "goals"]]
+    if parts:
+        lines.append("Scorers: " + "; ".join(parts) + ".")
     r = f["r"]
     if r:
         lines += ["", f"🏆 Table now: {me} {ordn(r['pos'])} ({r['pts']} pts) · leaders {f['leader']['team']} ({f['leader']['pts']} pts)."]
