@@ -1,0 +1,32 @@
+name: Match result post (score + table)
+on:
+  workflow_dispatch:
+    inputs:
+      lg: { description: "league code, e.g. tur.1 or ita.1", default: "tur.1" }
+      team: { description: "club as ESPN names it, e.g. Fenerbahce or Lazio", default: "Fenerbahce" }
+      args: { description: "extra: --test (build only, check keys, post nothing), --block-day, --after 17", default: "--test" }
+permissions:
+  contents: write
+concurrency:
+  group: result-${{ inputs.lg }}-${{ inputs.team }}
+  cancel-in-progress: false
+jobs:
+  run:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+        run: python result_post.py --lg "${{ inputs.lg }}" --team "${{ inputs.team }}" ${{ inputs.args }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "result-${{ inputs.lg }}", path: out/*_result.*, if-no-files-found: ignore }
