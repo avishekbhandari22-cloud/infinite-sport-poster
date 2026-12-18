@@ -214,7 +214,10 @@ def caption_sp(lg, m, f, others):
         lines.append("Scorers: " + "; ".join(parts) + ".")
     r = f["r"]
     if r:
-        lines += ["", f"🏆 Table now: {me} {ordn(r['pos'])} ({r['pts']} pts) · leaders {f['leader']['team']} ({f['leader']['pts']} pts)."]
+        if r["pos"] == 1:
+            lines += ["", f"🏆 Table now: {me} top of the {NICE[lg]} on {r['pts']} pts."]
+        else:
+            lines += ["", f"🏆 Table now: {me} {ordn(r['pos'])} ({r['pts']} pts) · leaders {f['leader']['team']} ({f['leader']['pts']} pts)."]
     if others:
         lines.append("Other result: " + "; ".join(others) + ".")
     lines += ["", random.choice(["Your score prediction was? 👇", "Good result or bad result? 👇", "Who impressed you most? 👇"]),
