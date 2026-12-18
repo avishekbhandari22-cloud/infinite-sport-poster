@@ -1,0 +1,62 @@
+name: Sports Premier matchweek
+# Dec 2026 (Amisha): Sports Premier's own version of the Infinite Sport matchweek posts -
+# Friday fixtures, Sunday + Monday "matchweek so far", Monday Champions League fixtures.
+# Started by fixtures.yml about 10 minutes after Infinite Sport posts the same league; can also be run by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      leagues: { description: "league codes, posted one after another", default: "eng.1" }
+      mode: { description: "fixtures, progress (matchweek so far) or results", default: "fixtures" }
+      delay_minutes: { description: "wait this many minutes first", default: "0" }
+      dry_run: { description: "true = build only, do not post", default: "true" }
+      force: { description: "true = post even if already posted", default: "false" }
+permissions:
+  contents: write
+concurrency:
+  group: sp-matchweek
+  cancel-in-progress: false
+jobs:
+  post:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install
+        run: pip install -r requirements.txt && sudo apt-get install -y fonts-dejavu-core >/dev/null
+      - name: Build and post
+        env:
+          FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+          LEAGUES: ${{ inputs.leagues }}
+          MODE: ${{ inputs.mode }}
+          DELAY: ${{ inputs.delay_minutes }}
+          DRY: ${{ inputs.dry_run }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          [ "${DELAY:-0}" -gt 0 ] && sleep $((DELAY * 60))
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git pull -q --rebase || true
+          touch state/sp_fixtures_done.txt
+          WEEK=$(TZ=Asia/Kathmandu date +%G-W%V); FLAG=""
+          [ "$MODE" = "progress" ] && FLAG="--progress"; [ "$MODE" = "results" ] && FLAG="--results"
+          for LG in $(echo "$LEAGUES" | tr ',' ' '); do
+            KEY="$WEEK $LG"; [ "$MODE" != "fixtures" ] && KEY="$KEY $MODE"
+            [ "$MODE" = "progress" ] && KEY="$KEY $(TZ=Asia/Kathmandu date +%a)"
+            if [ "$FORCE" != "true" ] && grep -qx "$KEY" state/sp_fixtures_done.txt; then echo "$KEY already posted - skipping"; continue; fi
+            if [ "$DRY" = "true" ]; then python sp_fixtures.py --lg "$LG" $FLAG --dry-run || true; continue; fi
+            if python sp_fixtures.py --lg "$LG" $FLAG | tee out.log && grep -q "posted" out.log; then
+              echo "$KEY" >> state/sp_fixtures_done.txt
+              git add state/sp_fixtures_done.txt && git commit -qm "sp matchweek: $KEY"
+              for i in 1 2 3 4 5 6; do git push -q && break; git fetch -q && git reset -q --hard origin/main && echo "$KEY" >> state/sp_fixtures_done.txt && git add state/sp_fixtures_done.txt && git commit -qm "sp matchweek: $KEY"; sleep $((RANDOM % 8 + 2)); done
+            fi
+          done
+      - name: Publish preview (dry run only)
+        if: ${{ inputs.dry_run == 'true' }}
+        run: |
+          ls out/*_spfx.* >/dev/null 2>&1 || exit 0
+          mkdir -p /tmp/p && cp out/*_spfx.* /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-spfx
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm preview && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-spfx
