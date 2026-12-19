@@ -16,9 +16,9 @@ import standings_post as sp
 import result_card as RC
 
 STATE = "state/result_posts.json"
-NICE = {"tur.1": "Süper Lig", "ita.1": "Serie A"}
-TAG = {"tur.1": "SuperLig", "ita.1": "SerieA"}
-LTZ = {"tur.1": "Europe/Istanbul", "ita.1": "Europe/Rome"}
+NICE = {"tur.1": "Süper Lig", "ita.1": "Serie A", "eng.1": "Premier League", "ger.1": "Bundesliga"}
+TAG = {"tur.1": "SuperLig", "ita.1": "SerieA", "eng.1": "PremierLeague", "ger.1": "Bundesliga"}
+LTZ = {"tur.1": "Europe/Istanbul", "ita.1": "Europe/Rome", "eng.1": "Europe/London", "ger.1": "Europe/Berlin"}
 NOW = lambda: dt.datetime.now(dt.timezone.utc)
 
 
@@ -282,6 +282,52 @@ def check_keys():
             log(f"[{p}] KEY CHECK FAILED: {e} {detail}")
 
 
+LG_FOR_PREVIEW = ["x"]
+
+
+def already_up(page, token, cap):
+    """True if the page already shows a post that starts like this caption (posted in the last 30 minutes)."""
+    import urllib.request
+    try:
+        r = json.load(urllib.request.urlopen(f"{sp.GRAPH}/{page}/posts?fields=message,created_time&limit=5&access_token={token}", timeout=30))
+        first = cap.split("\n")[0].strip()
+        for p in r.get("data", []):
+            t = dt.datetime.strptime(p["created_time"], "%Y-%m-%dT%H:%M:%S%z")
+            if (p.get("message") or "").startswith(first) and NOW() - t < dt.timedelta(minutes=30):
+                return p["id"]
+    except Exception as e:
+        log("could not read the page's recent posts:", str(e)[:120])
+    return None
+
+
+def post_with_retry(p, page, token, img, cap):
+    """Post; on failure check the page and try again (3 tries), so a post goes up once and only once."""
+    last = None
+    for attempt in range(1, 4):
+        try:
+            return sp.fb_post_photo(page, token, sp.to_png(img), cap)
+        except Exception as e:
+            detail = e.read().decode("utf-8", "replace")[:300] if hasattr(e, "read") else ""
+            last = f"{e} {detail}"
+            log(f"[{p}] ERROR posting (try {attempt}): {last}")
+            time.sleep(30)
+            hit = already_up(page, token, cap)
+            if hit:
+                log(f"[{p}] the post is on the page after all: {hit}")
+                return {"id": hit}
+    log(f"::error::[{p}] POST FAILED after 3 tries: {last}")
+    return None
+
+
+def confirm(p, pid, token):
+    import urllib.request
+    try:
+        r = json.load(urllib.request.urlopen(f"{sp.GRAPH}/{pid}?fields=permalink_url,is_published,created_time&access_token={token}", timeout=30))
+        log(f"[{p}] CONFIRMED on the page: published={r.get('is_published')} {r.get('created_time')}")
+    except Exception as e:
+        log(f"[{p}] could not confirm the post: {str(e)[:160]}")
+
+
 def preview():
     """Test only: put the pictures and captions on the preview-result branch."""
     import shutil, tempfile
@@ -291,11 +337,12 @@ def preview():
             shutil.copy(os.path.join("out", fn), tmp)
     git("config", "user.name", "poster-bot"); git("config", "user.email", "poster-bot@users.noreply.github.com")
     git("stash", "-u", "-q")
-    git("checkout", "-q", "--orphan", "preview-result"); git("rm", "-rfq", ".")
+    br = "preview-result-" + LG_FOR_PREVIEW[0]
+    git("checkout", "-q", "--orphan", br); git("rm", "-rfq", ".")
     for fn in os.listdir(tmp):
         shutil.copy(os.path.join(tmp, fn), fn)
     git("add", "-A"); git("commit", "-qm", "result post preview")
-    log("preview pushed" if git("push", "-qf", "origin", "preview-result").returncode == 0 else "preview push failed")
+    log("preview pushed" if git("push", "-qf", "origin", br).returncode == 0 else "preview push failed")
 
 
 def main():
@@ -308,6 +355,7 @@ def main():
     a = ap.parse_args()
     dry = a.dry_run or a.test
     lg = a.lg
+    LG_FOR_PREVIEW[0] = lg
     ev = find(lg, a.team, a.test)
     if not ev:
         sys.exit(f"no {a.team} match found on ESPN for {lg}")
@@ -380,6 +428,7 @@ def main():
         push_files({"state/posted_sp.json": {lg: [key, f"mw{mw}"]}},
                    f"result post: {lg} {day} (no second plain table)")
     # 4) post
+    failed = []
     for p in pages:
         if p in state_load().get(ev["id"], []):
             log(f"[{p}] already posted - skipped"); continue
@@ -391,12 +440,11 @@ def main():
         if not (page and token):
             log(f"[{p}] no Facebook key - skipped"); continue
         img, cap = built[p]
-        try:
-            res = sp.fb_post_photo(page, token, sp.to_png(img), cap)
-        except Exception as e:
-            detail = e.read().decode("utf-8", "replace")[:300] if hasattr(e, "read") else ""
-            log(f"[{p}] ERROR posting: {e} {detail}"); continue
+        res = post_with_retry(p, page, token, img, cap)
+        if not res:
+            failed.append(p); continue
         pid = res.get("post_id") or res.get("id"); log(f"[{p}] posted {pid}")
+        confirm(p, pid, token)
         push_files({STATE: {ev["id"]: [p]}}, f"result posted: {lg} {ev['id']} {p}")
         try:
             sp.fb_like(pid, token); log(f"[{p}] liked")
@@ -409,6 +457,8 @@ def main():
                 time.sleep(3); sp.fb_comment_text(pid, token, en[0]); log(f"[{p}] comment posted")
         except Exception as e:
             log(f"[{p}] comment failed: {e}")
+    if failed:
+        sys.exit("NOT POSTED on: " + ", ".join(failed))
 
 
 if __name__ == "__main__":

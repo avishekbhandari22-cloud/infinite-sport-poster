@@ -7,7 +7,7 @@ render_card(theme, lg, m, rows, fetch, matchweek) -> RGB 2160x2700 (drawn at 2x,
 Every number on the picture comes from the live data passed in; nothing is pre-made.
 """
 import math, os
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageEnhance
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FD = os.path.join(HERE, "fonts") + os.sep
@@ -26,16 +26,33 @@ IT = {"Internazionale": "Inter", "Inter Milan": "Inter", "AS Roma": "Roma", "Mil
 LEAGUE = {
     "tur.1": dict(name="SÜPER LİG", full="TRENDYOL SÜPER LİG", emblem=18),
     "ita.1": dict(name="SERIE A", full="SERIE A", emblem=12),
+    "eng.1": dict(name="PREMIER LEAGUE", full="PREMIER LEAGUE", emblem=23),
+    "ger.1": dict(name="BUNDESLIGA", full="BUNDESLIGA", emblem=10),
 }
+EN = {"Tottenham Hotspur": "Tottenham", "Manchester United": "Man United", "Manchester City": "Man City",
+      "Wolverhampton Wanderers": "Wolves", "Brighton & Hove Albion": "Brighton", "Nottingham Forest": "Nott'm Forest",
+      "AFC Bournemouth": "Bournemouth", "West Ham United": "West Ham", "Newcastle United": "Newcastle"}
+DE = {"Borussia Dortmund": "Dortmund", "Bayern Munich": "Bayern", "Bayer Leverkusen": "Leverkusen",
+      "Eintracht Frankfurt": "Frankfurt", "Borussia Mönchengladbach": "Gladbach", "Borussia Monchengladbach": "Gladbach",
+      "VfB Stuttgart": "Stuttgart", "SC Freiburg": "Freiburg", "FC Cologne": "Köln", "Hamburg SV": "Hamburg"}
+# flag colours for the sweep at the bottom of Infinite Sport cards
+FLAG = {"ita.1": [(0, 146, 70), (255, 255, 255), (206, 43, 55)], "tur.1": [(227, 10, 23), (255, 255, 255), (227, 10, 23)],
+        "ger.1": [(20, 20, 20), (221, 0, 0), (255, 206, 0)], "eng.1": [(255, 255, 255), (206, 17, 36), (255, 255, 255)]}
 # Infinite Sport colours per league; Sports Premier is always black + gold
 PAL = {
-    ("is", "tur.1"): dict(top=(14, 6, 4), bot=(70, 24, 4), glow=(255, 110, 20), acc=(255, 140, 30), acc2=(214, 70, 10),
+    ("is", "tur.1"): dict(top=(30, 6, 0), bot=(120, 36, 0), glow=(255, 120, 10), acc=(255, 140, 30), acc2=(214, 70, 10),
                           panel=(18, 10, 8), row=(32, 18, 12), row2=(26, 14, 10), lead=(232, 110, 20), pts=(255, 196, 40),
                           line=(255, 150, 60), head=(52, 26, 10)),
-    ("is", "ita.1"): dict(top=(4, 10, 40), bot=(10, 48, 120), glow=(60, 140, 255), acc=(255, 214, 0), acc2=(20, 90, 200),
+    ("is", "ita.1"): dict(top=(0, 14, 60), bot=(0, 64, 170), glow=(40, 140, 255), acc=(255, 214, 0), acc2=(20, 90, 200),
                           panel=(6, 16, 50), row=(14, 30, 80), row2=(10, 24, 66), lead=(24, 96, 220), pts=(255, 214, 0),
                           line=(90, 150, 255), head=(16, 40, 110), tricolor=True),
-    ("sp", None): dict(top=(8, 8, 10), bot=(34, 26, 8), glow=(255, 190, 40), acc=(255, 198, 40), acc2=(200, 20, 30),
+    ("is", "eng.1"): dict(top=(22, 0, 46), bot=(70, 0, 110), glow=(190, 70, 255), acc=(0, 255, 140), acc2=(230, 0, 110),
+                          panel=(26, 4, 52), row=(46, 10, 86), row2=(38, 8, 72), lead=(140, 30, 230), pts=(255, 220, 0),
+                          line=(200, 110, 255), head=(70, 14, 120)),
+    ("is", "ger.1"): dict(top=(36, 0, 4), bot=(120, 6, 16), glow=(255, 50, 50), acc=(255, 206, 0), acc2=(225, 10, 25),
+                          panel=(40, 4, 8), row=(70, 10, 16), row2=(58, 8, 13), lead=(225, 20, 35), pts=(255, 214, 0),
+                          line=(255, 90, 90), head=(110, 10, 20)),
+    ("sp", None): dict(top=(10, 8, 6), bot=(56, 40, 6), glow=(255, 196, 30), acc=(255, 198, 40), acc2=(200, 20, 30),
                        panel=(12, 12, 14), row=(26, 24, 20), row2=(18, 17, 15), lead=(150, 104, 10), pts=(255, 198, 40),
                        line=(210, 160, 40), head=(46, 36, 10)),
 }
@@ -49,7 +66,7 @@ def grad(a, b, t): return tuple(int(x + (y - x) * max(0, min(1, t))) for x, y in
 
 
 def nice(lg, name):
-    return (TR if lg == "tur.1" else IT).get(name, name)
+    return {"tur.1": TR, "ita.1": IT, "eng.1": EN, "ger.1": DE}.get(lg, {}).get(name, name)
 
 
 def hexcol(h, fb):
@@ -115,6 +132,51 @@ def initials(dr, cx, cy, name, box, col):
     dr.text((cx, cy), t, BC("ExtraBold", box * 0.42), WHITE, "mm")
 
 
+def stadium_extras(im, theme, lg, pal):
+    """Floodlights, crowd speckle, a striped pitch and (Infinite Sport) a flag sweep, like a stadium photo."""
+    import random
+    rnd = random.Random(7)
+    lay = Image.new("RGB", (s(W), s(H)), (0, 0, 0)); ld = ImageDraw.Draw(lay)
+    for _ in range(900):  # crowd: tiny dim dots across the stands
+        x, y = rnd.uniform(0, W), rnd.uniform(110, 560)
+        c = rnd.choice([(60, 60, 70), (80, 70, 60), (50, 60, 90), (90, 90, 100)])
+        r = rnd.uniform(1.2, 2.6)
+        ld.ellipse([s(x - r), s(y - r), s(x + r), s(y + r)], fill=c)
+    im = ImageChops.add(im, lay.filter(ImageFilter.GaussianBlur(s(0.8))))
+    fl = Image.new("RGB", (s(W), s(H)), (0, 0, 0)); fd = ImageDraw.Draw(fl)
+    for bx, by in ((20, 40), (110, 70), (200, 30), (700, 34), (790, 64)) if theme == "is" else ((560, 40), (650, 70), (740, 30), (830, 70)):  # floodlight banks
+        for i in range(4):
+            for j in range(2):
+                x, y = bx + i * 16 - 24, by + j * 16
+                fd.ellipse([s(x - 6), s(y - 6), s(x + 6), s(y + 6)], fill=(255, 255, 255))
+    glow = fl.filter(ImageFilter.GaussianBlur(s(26)))
+    im = ImageChops.add(im, ImageChops.add(glow, glow))
+    im = ImageChops.add(im, fl.filter(ImageFilter.GaussianBlur(s(2))))
+    # pitch with mowing stripes along the bottom
+    pt = Image.new("RGB", (s(W), s(H)), (0, 0, 0)); pd = ImageDraw.Draw(pt)
+    for y in range(1160, H):
+        k = (y - 1160) / (H - 1160)
+        for x0 in range(0, W, 90):
+            g = (20, int(90 + 50 * k), 30) if (x0 // 90) % 2 == 0 else (16, int(72 + 42 * k), 24)
+            pd.line([(s(x0), s(y)), (s(x0 + 90), s(y))], fill=g)
+    mask = Image.new("L", (s(W), s(H)), 0); md = ImageDraw.Draw(mask)
+    for y in range(1160, H):
+        md.line([(0, s(y)), (s(W), s(y))], fill=int(255 * min(1, (y - 1160) / 60)))
+    im = Image.composite(pt, im, mask)
+    if theme == "is" and lg in FLAG:  # flag sweep in the bottom-left corner
+        fg = Image.new("RGBA", (s(W), s(H)), (0, 0, 0, 0)); gd = ImageDraw.Draw(fg)
+        cols = FLAG[lg]
+        for i, c in enumerate(cols):
+            pts = []
+            for x in range(0, W + 20, 20):
+                yy = 1290 + 34 * i - 70 * math.sin(math.pi * x / W) + 0.06 * x
+                pts.append((s(x), s(yy)))
+            pts += [(s(W + 20), s(1400)), (0, s(1400))] if i == len(cols) - 1 else [(s(W + 20), s(1290 + 34 * (i + 1) + 0.06 * (W + 20) - 70 * math.sin(math.pi * (W + 20) / W))), (0, s(1290 + 34 * (i + 1)))]
+            gd.polygon(pts, fill=c + (235,))
+        im = Image.alpha_composite(im.convert("RGBA"), fg.filter(ImageFilter.GaussianBlur(s(1.5)))).convert("RGB")
+    return im
+
+
 def background(theme, lg, pal):
     im = Image.new("RGB", (s(W), s(H))); d = ImageDraw.Draw(im)
     for y in range(s(H)):
@@ -133,6 +195,7 @@ def background(theme, lg, pal):
         rd.polygon([(s(540), s(120)), (s(x1), s(y1)), (s(x2), s(y2))], fill=tuple(int(c * 0.16) for c in pal["glow"]))
     ray = ray.filter(ImageFilter.GaussianBlur(s(14)))
     im = ImageChops.add(ImageChops.add(im, gl), ray)
+    im = stadium_extras(im, theme, lg, pal)
     if theme == "sp":  # Sports Premier: gold diagonal stripes, top-left
         st = Image.new("RGB", (s(W), s(H)), (0, 0, 0)); sd = ImageDraw.Draw(st)
         for x0, w in ((700, 26), (760, 14), (810, 40)):
@@ -270,7 +333,10 @@ def render_card(theme, lg, m, rows, fetch=None, matchweek=None):
         if pal.get("tricolor"):
             for i, c in enumerate(((0, 146, 70), WHITE, (206, 43, 55))):
                 dr.rect([i * 360, H - 8, (i + 1) * 360, H], fill=c)
-        dr.text((540, fy), LEAGUE[lg]["full"] + mw, BC("ExtraBold", 32), pal["acc"], "mm")
+        ft = LEAGUE[lg]["full"] + mw; ff = BC("ExtraBold", 32); tw = dr.tl(ft, ff)
+        dr.rrect([540 - tw / 2 - 24, fy - 24, 540 + tw / 2 + 24, fy + 22], 22, fill=(10, 10, 14))
+        dr.text((540, fy), ft, ff, pal["acc"], "mm")
     else:
         dr.text((540, fy), LEAGUE[lg]["full"] + mw + " • FOLLOW SPORTS PREMIER", BC("ExtraBold", 30), pal["acc"], "mm")
-    return im.convert("RGB")
+    im = ImageEnhance.Color(im.convert("RGB")).enhance(1.3)  # vivid, saturated colours
+    return ImageEnhance.Contrast(im).enhance(1.06)
