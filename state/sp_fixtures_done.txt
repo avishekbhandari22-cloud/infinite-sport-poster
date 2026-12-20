@@ -7,3 +7,4 @@
 2026-W51 ger.1 progress Sun
 2026-W51 ita.1 progress Sun
 2026-W51 eng.1 progress Sun
+2026-W51 tur.1 progress Sun
