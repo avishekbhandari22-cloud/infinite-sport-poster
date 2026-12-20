@@ -28,6 +28,7 @@ LEAGUE = {
     "ita.1": dict(name="SERIE A", full="SERIE A", emblem=12),
     "eng.1": dict(name="PREMIER LEAGUE", full="PREMIER LEAGUE", emblem=23),
     "ger.1": dict(name="BUNDESLIGA", full="BUNDESLIGA", emblem=10),
+    "esp.1": dict(name="LALIGA", full="LALIGA EA SPORTS", emblem=15),
 }
 EN = {"Tottenham Hotspur": "Tottenham", "Manchester United": "Man United", "Manchester City": "Man City",
       "Wolverhampton Wanderers": "Wolves", "Brighton & Hove Albion": "Brighton", "Nottingham Forest": "Nott'm Forest",
@@ -37,7 +38,7 @@ DE = {"Borussia Dortmund": "Dortmund", "Bayern Munich": "Bayern", "Bayer Leverku
       "VfB Stuttgart": "Stuttgart", "SC Freiburg": "Freiburg", "FC Cologne": "Köln", "Hamburg SV": "Hamburg"}
 # flag colours for the sweep at the bottom of Infinite Sport cards
 FLAG = {"ita.1": [(0, 146, 70), (255, 255, 255), (206, 43, 55)], "tur.1": [(227, 10, 23), (255, 255, 255), (227, 10, 23)],
-        "ger.1": [(20, 20, 20), (221, 0, 0), (255, 206, 0)], "eng.1": [(255, 255, 255), (206, 17, 36), (255, 255, 255)]}
+        "ger.1": [(20, 20, 20), (221, 0, 0), (255, 206, 0)], "esp.1": [(198, 11, 30), (255, 196, 0), (198, 11, 30)], "eng.1": [(255, 255, 255), (206, 17, 36), (255, 255, 255)]}
 # Infinite Sport colours per league; Sports Premier is always black + gold
 PAL = {
     ("is", "tur.1"): dict(top=(30, 6, 0), bot=(120, 36, 0), glow=(255, 120, 10), acc=(255, 140, 30), acc2=(214, 70, 10),
@@ -52,6 +53,9 @@ PAL = {
     ("is", "ger.1"): dict(top=(36, 0, 4), bot=(120, 6, 16), glow=(255, 50, 50), acc=(255, 206, 0), acc2=(225, 10, 25),
                           panel=(40, 4, 8), row=(70, 10, 16), row2=(58, 8, 13), lead=(225, 20, 35), pts=(255, 214, 0),
                           line=(255, 90, 90), head=(110, 10, 20)),
+    ("is", "esp.1"): dict(top=(40, 0, 10), bot=(140, 10, 30), glow=(255, 80, 40), acc=(255, 196, 0), acc2=(200, 10, 30),
+                          panel=(44, 4, 10), row=(78, 10, 20), row2=(64, 8, 16), lead=(220, 30, 40), pts=(255, 214, 0),
+                          line=(255, 120, 90), head=(120, 10, 24)),
     ("sp", None): dict(top=(10, 8, 6), bot=(56, 40, 6), glow=(255, 196, 30), acc=(255, 198, 40), acc2=(200, 20, 30),
                        panel=(12, 12, 14), row=(26, 24, 20), row2=(18, 17, 15), lead=(150, 104, 10), pts=(255, 198, 40),
                        line=(210, 160, 40), head=(46, 36, 10)),
@@ -66,7 +70,7 @@ def grad(a, b, t): return tuple(int(x + (y - x) * max(0, min(1, t))) for x, y in
 
 
 def nice(lg, name):
-    return {"tur.1": TR, "ita.1": IT, "eng.1": EN, "ger.1": DE}.get(lg, {}).get(name, name)
+    return {"tur.1": TR, "ita.1": IT, "eng.1": EN, "ger.1": DE, "esp.1": {"Atlético Madrid": "Atlético", "Athletic Club": "Athletic", "Real Sociedad": "R. Sociedad", "Deportivo La Coruña": "Deportivo"}}.get(lg, {}).get(name, name)
 
 
 def hexcol(h, fb):
@@ -214,14 +218,41 @@ def infinite_mark(dr, x, y, col):
     dr.text((x + 36, y + 13), "SPORT", BC("ExtraBold", 25), col, "lm")
 
 
+def chrome_text(im, cx, cy, text, font):
+    """Big metallic (chrome) text with a dark edge and a drop shadow, centred on (cx, cy)."""
+    W2, H2 = im.size
+    mask = Image.new("L", (W2, H2), 0); md = ImageDraw.Draw(mask)
+    md.text((s(cx), s(cy)), text, font=font, fill=255, anchor="mm")
+    edge = Image.new("L", (W2, H2), 0); ed = ImageDraw.Draw(edge)
+    ed.text((s(cx), s(cy)), text, font=font, fill=255, anchor="mm", stroke_width=s(7))
+    bb = edge.getbbox() or (0, 0, W2, H2)
+    sh = edge.filter(ImageFilter.GaussianBlur(s(10)))
+    shadow = Image.new("RGBA", (W2, H2), (0, 0, 0, 0)); shadow.putalpha(ImageChops.offset(sh, s(6), s(10)).point(lambda v: int(v * 0.85)))
+    im.alpha_composite(shadow)
+    dark = Image.new("RGBA", (W2, H2), (16, 18, 26, 255)); dark.putalpha(edge)
+    im.alpha_composite(dark)
+    g = Image.new("RGB", (1, 256))
+    stops = [(0, (255, 255, 255)), (0.42, (226, 230, 238)), (0.5, (128, 134, 148)), (0.62, (206, 212, 222)), (1, (255, 255, 255))]
+    for y in range(256):
+        t = y / 255
+        for (a, ca), (b, cb) in zip(stops, stops[1:]):
+            if a <= t <= b:
+                g.putpixel((0, y), grad(ca, cb, (t - a) / (b - a))); break
+    top, bot = bb[1], bb[3]
+    fill = g.resize((W2, max(1, bot - top)))
+    full = Image.new("RGB", (W2, H2), (255, 255, 255)); full.paste(fill, (0, top))
+    full = full.convert("RGBA"); full.putalpha(mask)
+    im.alpha_composite(full)
+
+
 def score_card(im, dr, theme, lg, m, fetch, pal):
     acc = pal["acc"]
     top = 40 if theme == "is" else 150
     # league badge
     if theme == "is":
-        lc = (540, 92)
-        dr.d.ellipse(dr.P([lc[0] - 62, lc[1] - 62, lc[0] + 62, lc[1] + 62]), fill=WHITE, outline=acc, width=s(4))
-        if not paste_logo(im, fetch(LEAGUE_LOGO.format(id=LEAGUE[lg]["emblem"]), 400) if fetch else None, lc[0], lc[1], 84, shadow=False):
+        lc = (540, 86)
+        dr.rrect([lc[0] - 66, lc[1] - 70, lc[0] + 66, lc[1] + 70], 26, fill=WHITE, outline=acc, width=5)
+        if not paste_logo(im, fetch(LEAGUE_LOGO.format(id=LEAGUE[lg]["emblem"]), 400) if fetch else None, lc[0], lc[1], 100, shadow=False):
             dr.text(lc, LEAGUE[lg]["name"][:2], BC("ExtraBold", 50), (20, 20, 30), "mm")
         infinite_mark(dr, 930, 52, acc)
         cy = 275
@@ -240,14 +271,26 @@ def score_card(im, dr, theme, lg, m, fetch, pal):
     lx, rx = 200, 880
     for cx, key, nm, col in ((lx, "hlogo", m["home"], m["hcol"]), (rx, "alogo", m["away"], m["acol"])):
         lg_img = fetch(m.get(key), 500) if (fetch and m.get(key)) else None
-        if not paste_logo(im, lg_img, cx, cy - 20, 190 if theme == "is" else 170, shadow=True, glow=pal["glow"] if theme == "is" else None):
+        if not paste_logo(im, lg_img, cx, cy - 20, 230 if theme == "is" else 190, shadow=True, glow=None):
             initials(dr, cx, cy - 20, nm, 170, col)
     # score
     sc = f"{m['hs']} - {m['as_']}"
-    dr.text((540, cy - 34), sc, IN(150), WHITE, "mm", stroke=3, sfill=(10, 10, 16))
-    pill_y = cy + 70
-    dr.rrect([400, pill_y - 30, 680, pill_y + 30], 30 if theme == "is" else 8, fill=acc)
-    dr.text((540, pill_y + 1), "FULL-TIME", BC("ExtraBold", 40), (16, 10, 6), "mm")
+    chrome_text(im, 540, cy - 36, sc, IN(176))
+    dr = type(dr)(im)
+    pill_y = cy + 74
+    if theme == "is":
+        bar = Image.new("RGB", (1, 64))
+        for y in range(64):
+            t = y / 63
+            bar.putpixel((0, y), grad((250, 250, 252), (150, 156, 168), t * 1.6) if t < 0.6 else grad((150, 156, 168), (225, 228, 235), (t - 0.6) / 0.4))
+        bar = bar.resize((s(300), s(62))).convert("RGBA")
+        bm = Image.new("L", bar.size, 0); ImageDraw.Draw(bm).rounded_rectangle([0, 0, bar.size[0] - 1, bar.size[1] - 1], s(12), fill=255)
+        bar.putalpha(bm); im.alpha_composite(bar, (s(390), s(pill_y - 31)))
+        dr.rrect([390, pill_y - 31, 690, pill_y + 31], 12, outline=(40, 44, 56), width=2)
+        dr.text((540, pill_y + 1), "FULL-TIME", BC("ExtraBold", 44), (18, 20, 30), "mm")
+    else:
+        dr.rrect([400, pill_y - 30, 680, pill_y + 30], 8, fill=acc)
+        dr.text((540, pill_y + 1), "FULL-TIME", BC("ExtraBold", 40), (16, 10, 6), "mm")
     # team names on ribbons in the club's own colour
     ny = cy + 118
     for cx, nm, col in ((lx, m["home"], m["hcol"]), (rx, m["away"], m["acol"])):
@@ -278,8 +321,11 @@ def table(im, dr, theme, lg, rows, fetch, pal, y0, hl):
                 dr.rect([60 + i * 40, hy - 4, 100 + i * 40, hy + 4], fill=c); dr.rect([900 + i * 40, hy - 4, 940 + i * 40, hy + 4], fill=c)
         else:
             dr.line([60, hy, 180, hy], fill=acc, width=4); dr.line([900, hy, 1020, hy], fill=acc, width=4)
-        a, b = f"{name} — ", "TOP 10"
-        f = IN(46, True); wa, wb = dr.tl(a, f), dr.tl(b, f); x = 540 - (wa + wb) / 2
+        a, b = f"{name} — ", "LEAGUE TABLE"
+        z = 46
+        while z > 28 and dr.tl(a + b, IN(z, True)) > 700:
+            z -= 2
+        f = IN(z, True); wa, wb = dr.tl(a, f), dr.tl(b, f); x = 540 - (wa + wb) / 2
         dr.text((x, hy), a, f, WHITE, "lm"); dr.text((x + wa, hy), b, f, acc, "lm")
     else:
         dr.rrect([28, hy - 30, 1052, hy + 30], 8, fill=acc)
@@ -306,7 +352,7 @@ def table(im, dr, theme, lg, rows, fetch, pal, y0, hl):
         cyr = y + rh / 2
         dr.text((cols["pos"], cyr), str(r["pos"]), IN(30), WHITE, "mm")
         logo = fetch(r.get("logo"), 160) if (fetch and r.get("logo")) else None
-        if not paste_logo(im, logo, cols["logo"], cyr, 40, shadow=False):
+        if not paste_logo(im, logo, cols["logo"], cyr, 46, shadow=False):
             initials(dr, cols["logo"], cyr, r["team"], 36, (90, 90, 100))
         nm = nice(lg, r["team"])
         dr.text((cols["team"], cyr), nm, dr.fit(nm, lambda z: PO(z), 31, 500), WHITE, "lm")

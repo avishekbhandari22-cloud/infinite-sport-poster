@@ -16,9 +16,9 @@ import standings_post as sp
 import result_card as RC
 
 STATE = "state/result_posts.json"
-NICE = {"tur.1": "Süper Lig", "ita.1": "Serie A", "eng.1": "Premier League", "ger.1": "Bundesliga"}
-TAG = {"tur.1": "SuperLig", "ita.1": "SerieA", "eng.1": "PremierLeague", "ger.1": "Bundesliga"}
-LTZ = {"tur.1": "Europe/Istanbul", "ita.1": "Europe/Rome", "eng.1": "Europe/London", "ger.1": "Europe/Berlin"}
+NICE = {"tur.1": "Süper Lig", "ita.1": "Serie A", "eng.1": "Premier League", "ger.1": "Bundesliga", "esp.1": "LaLiga"}
+TAG = {"tur.1": "SuperLig", "ita.1": "SerieA", "eng.1": "PremierLeague", "ger.1": "Bundesliga", "esp.1": "LaLiga"}
+LTZ = {"tur.1": "Europe/Istanbul", "ita.1": "Europe/Rome", "eng.1": "Europe/London", "ger.1": "Europe/Berlin", "esp.1": "Europe/Madrid"}
 NOW = lambda: dt.datetime.now(dt.timezone.utc)
 
 
