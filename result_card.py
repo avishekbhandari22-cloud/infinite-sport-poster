@@ -302,12 +302,30 @@ def score_card(im, dr, theme, lg, m, fetch, pal):
         dr.text((cx, ny + 1), nm.upper(), dr.fit(nm.upper(), lambda z: IN(z, True), 40, 320 if theme == "is" else 280), tc, "mm")
     # scorers
     gy = ny + 52
-    for cx, lines in ((lx + 30, m.get("hgoals", [])), (rx - 30, m.get("agoals", []))):
-        for i, t in enumerate(lines[:4]):
+    hg, ag = pack_goals(m.get("hgoals", [])), pack_goals(m.get("agoals", []))
+    for cx, lines in ((lx + 30, hg), (rx - 30, ag)):
+        for i, t in enumerate(lines[:3]):
             dr.text((cx, gy + i * 34), t, dr.fit(t, lambda z: BC("Bold", z), 31, 380), WHITE, "mt")
-    n = max(len(m.get("hgoals", [])[:4]), len(m.get("agoals", [])[:4]), 1)
+    n = max(len(hg[:3]), len(ag[:3]), 1)
     dr.line([540, gy + 2, 540, gy + n * 34 - 2], fill=pal["line"], width=2)
     return gy + n * 34
+
+
+
+def pack_goals(lines):
+    """Up to 3 lines show as they are; with more scorers, two short names share a line so every goal shows."""
+    if len(lines) <= 3:
+        return lines
+    def short(t):
+        import re
+        mm = re.match(r"^(.*?) (\d.*)$", t)
+        nm, rest = (mm.group(1), mm.group(2)) if mm else (t, "")
+        parts = nm.split()
+        if len(parts) > 1:
+            nm = parts[0] if parts[-1].rstrip(".") in ("Júnior", "Junior", "Jr", "Neto", "Filho") else parts[-1]
+        return f"{nm} {rest}".strip()
+    sh = [short(t) for t in lines]
+    return ["  ·  ".join(sh[i:i + 2]) for i in range(0, len(sh), 2)]
 
 
 def table(im, dr, theme, lg, rows, fetch, pal, y0, hl):
