@@ -14,9 +14,10 @@ from stadium import (W, H, STRIP, GOLD, WHITE, F, PF, STYLE, ALIAS, LEAGUE_LOGO,
 TZ = {"eng.1": ("Europe/London", "UK time"), "esp.1": ("Europe/Madrid", "Spain time"),
       "ita.1": ("Europe/Rome", "Italy time"), "ger.1": ("Europe/Berlin", "Germany time"),
       "fra.1": ("Europe/Paris", "France time"), "ksa.1": ("Asia/Riyadh", "Saudi time"),
-      "tur.1": ("Europe/Istanbul", "Turkey time"),
+      "tur.1": ("Europe/Istanbul", "Turkey time"), "ned.1": ("Europe/Amsterdam", "Netherlands time"),
       "uefa.champions": ("Europe/Paris", "Central European time")}
 UCL = "uefa.champions"
+BRAND = None  # league_pages.py: footer text instead of the Infinite Sport mark
 KO_FROM = dt.datetime(2027, 1, 29, tzinfo=dt.timezone.utc)  # Champions League knockout rounds start after the league phase
 
 
@@ -29,7 +30,7 @@ def zone_label(lg, when):
     off = when.astimezone(ZoneInfo(TZ[lg][0])).utcoffset().total_seconds() / 3600
     return f"{TZ[lg][1]} (GMT{'+' if off >= 0 else '-'}{abs(off):g})" if off else f"{TZ[lg][1]} (GMT)"
 HASH = {"eng.1": "#PremierLeague", "esp.1": "#LaLiga", "ita.1": "#SerieA", "ger.1": "#Bundesliga",
-        "fra.1": "#Ligue1", "ksa.1": "#RSL", "tur.1": "#SüperLig", "uefa.champions": "#UCL #ChampionsLeague"}
+        "fra.1": "#Ligue1", "ksa.1": "#RSL", "tur.1": "#SüperLig", "ned.1": "#Eredivisie", "uefa.champions": "#UCL #ChampionsLeague"}
 LOC = {  # one comment line per language: {lg} league, {n} games, {h} {a} big match
     "es": "📅 Jornada de {lg}: {n} partidos. Partido clave: {h} vs {a}. ¿Quién gana? 👇",
     "it": "📅 Giornata di {lg}: {n} partite. Big match: {h} vs {a}. Chi vince? 👇",
@@ -143,9 +144,10 @@ def render(lg, ms, mw=None, results=False, progress=False):
     title = " ".join(st["lines"]); sz = 66
     while d.textlength(title, font=PF(z(sz))) > z(640) and sz > 30: sz -= 2
     d.text((z(172), z(66)), title, font=PF(z(sz)), fill=WHITE, anchor="lm")
-    infinity(d, z(872), z(60), z(20), GOLD, z(6))
-    d.text((z(910), z(46)), "INFINITE", font=F("ExtraBold", z(30)), fill=WHITE, anchor="lm")
-    d.text((z(910), z(76)), "SPORT", font=F("ExtraBold", z(30)), fill=GOLD, anchor="lm")
+    if BRAND is None:
+        infinity(d, z(872), z(60), z(20), GOLD, z(6))
+        d.text((z(910), z(46)), "INFINITE", font=F("ExtraBold", z(30)), fill=WHITE, anchor="lm")
+        d.text((z(910), z(76)), "SPORT", font=F("ExtraBold", z(30)), fill=GOLD, anchor="lm")
     kind = "RESULTS" if results or (progress and all(m.get("score") for m in ms)) else ("SCORES" if progress else "FIXTURES")
     banner = f"MATCHWEEK {mw} {kind}" if mw else (f"KNOCKOUT {kind}" if knockout(lg, ms[0]["t"]) else f"MATCHWEEK {kind}")
     by0, by1 = z(116), z(170)
@@ -214,7 +216,7 @@ def render(lg, ms, mw=None, results=False, progress=False):
             y += RH
         y += GAPD / 2
     d.rectangle([0, HH - z(STRIP), WW, HH], fill=(10, 6, 40))
-    d.text((WW // 2, HH - z(STRIP) // 2), ("WHICH TEAM WILL ULTIMATELY WIN THE CHAMPIONS LEAGUE?" if lg == UCL else "FOLLOW INFINITE SPORT FOR MORE UPDATES"), font=F("ExtraBold", z(26)), fill=GOLD, anchor="mm")
+    d.text((WW // 2, HH - z(STRIP) // 2), ("WHICH TEAM WILL ULTIMATELY WIN THE CHAMPIONS LEAGUE?" if lg == UCL else (BRAND or "FOLLOW INFINITE SPORT FOR MORE UPDATES")), font=F("ExtraBold", z(26)), fill=GOLD, anchor="mm")
     return im.convert("RGB")
 
 

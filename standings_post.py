@@ -24,6 +24,7 @@ LEAGUES = {
     "fra.1": dict(name="Ligue 1", short="Ligue 1", accent=(10, 40, 90), zones=[(3, "ucl"), (4, "uel")], rel=2),
     "ksa.1": dict(name="Saudi Pro League", short="Saudi Pro League", accent=(0, 100, 60), zones=[(3, "acl")], rel=3),
     "tur.1": dict(name="Süper Lig", short="Süper Lig", accent=(200, 10, 30), zones=[(2, "ucl"), (3, "uel")], rel=3),
+    "ned.1": dict(name="Eredivisie", short="Eredivisie", accent=(230, 100, 0), zones=[(2, "ucl"), (3, "uel")], rel=2),
     "usa.1": dict(name="MLS", short="MLS", accent=(15, 15, 20), zones=[], rel=0),
 }
 GROUPS = {

@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FD = os.path.join(HERE, "fonts") + os.sep
 W, H = 1080, 1350
 K = 2
+MARK = True  # Infinite Sport mark top-right; league_pages.py turns it off for the league pages
 WHITE = (255, 255, 255)
 LEAGUE_LOGO = "https://a.espncdn.com/i/leaguelogos/soccer/500/{id}.png"
 
@@ -30,6 +31,8 @@ LEAGUE = {
     "ger.1": dict(name="BUNDESLIGA", full="BUNDESLIGA", emblem=10),
     "esp.1": dict(name="LALIGA", full="LALIGA EA SPORTS", emblem=15),
     "ksa.1": dict(name="SAUDI PRO LEAGUE", full="ROSHN SAUDI LEAGUE", emblem=2488),
+    "fra.1": dict(name="LIGUE 1", full="LIGUE 1 McDONALD'S", emblem=9),
+    "ned.1": dict(name="EREDIVISIE", full="VriendenLoterij EREDIVISIE", emblem=11),
 }
 EN = {"Tottenham Hotspur": "Tottenham", "Manchester United": "Man United", "Manchester City": "Man City",
       "Wolverhampton Wanderers": "Wolves", "Brighton & Hove Albion": "Brighton", "Nottingham Forest": "Nott'm Forest",
@@ -40,7 +43,8 @@ DE = {"Borussia Dortmund": "Dortmund", "Bayern Munich": "Bayern", "Bayer Leverku
 # flag colours for the sweep at the bottom of Infinite Sport cards
 FLAG = {"ita.1": [(0, 146, 70), (255, 255, 255), (206, 43, 55)], "tur.1": [(227, 10, 23), (255, 255, 255), (227, 10, 23)],
         "ger.1": [(20, 20, 20), (221, 0, 0), (255, 206, 0)], "esp.1": [(198, 11, 30), (255, 196, 0), (198, 11, 30)], "eng.1": [(255, 255, 255), (206, 17, 36), (255, 255, 255)],
-        "ksa.1": [(0, 108, 53), (255, 255, 255), (0, 108, 53)]}
+        "ksa.1": [(0, 108, 53), (255, 255, 255), (0, 108, 53)],
+        "fra.1": [(0, 35, 149), (255, 255, 255), (237, 41, 57)], "ned.1": [(174, 28, 40), (255, 255, 255), (33, 70, 139)]}
 # Infinite Sport colours per league; Sports Premier is always black + gold
 PAL = {
     ("is", "tur.1"): dict(top=(30, 6, 0), bot=(120, 36, 0), glow=(255, 120, 10), acc=(255, 140, 30), acc2=(214, 70, 10),
@@ -61,6 +65,12 @@ PAL = {
     ("is", "ksa.1"): dict(top=(30, 20, 0), bot=(110, 78, 0), glow=(255, 196, 40), acc=(255, 204, 40), acc2=(0, 120, 60),
                           panel=(26, 18, 4), row=(48, 34, 8), row2=(38, 27, 6), lead=(196, 140, 10), pts=(255, 214, 0),
                           line=(255, 200, 80), head=(70, 50, 8)),
+    ("is", "fra.1"): dict(top=(0, 10, 40), bot=(0, 46, 120), glow=(60, 160, 255), acc=(0, 230, 255), acc2=(237, 41, 57),
+                          panel=(4, 14, 44), row=(10, 28, 78), row2=(8, 22, 64), lead=(0, 110, 230), pts=(255, 214, 0),
+                          line=(90, 170, 255), head=(12, 36, 100)),
+    ("is", "ned.1"): dict(top=(40, 12, 0), bot=(150, 56, 0), glow=(255, 130, 20), acc=(255, 150, 20), acc2=(33, 70, 139),
+                          panel=(30, 12, 4), row=(58, 26, 8), row2=(46, 20, 6), lead=(230, 100, 0), pts=(255, 214, 0),
+                          line=(255, 160, 70), head=(90, 36, 6)),
     ("sp", None): dict(top=(10, 8, 6), bot=(56, 40, 6), glow=(255, 196, 30), acc=(255, 198, 40), acc2=(200, 20, 30),
                        panel=(12, 12, 14), row=(26, 24, 20), row2=(18, 17, 15), lead=(150, 104, 10), pts=(255, 198, 40),
                        line=(210, 160, 40), head=(46, 36, 10)),
@@ -261,7 +271,8 @@ def score_card(im, dr, theme, lg, m, fetch, pal):
         dr.rrect([lc[0] - 66, lc[1] - 70, lc[0] + 66, lc[1] + 70], 26, fill=WHITE, outline=acc, width=5)
         if not paste_logo(im, fetch(LEAGUE_LOGO.format(id=LEAGUE[lg]["emblem"]), 400) if fetch else None, lc[0], lc[1], 100, shadow=False):
             dr.text(lc, LEAGUE[lg]["name"][:2], BC("ExtraBold", 50), (20, 20, 30), "mm")
-        infinite_mark(dr, 930, 52, acc)
+        if MARK:
+            infinite_mark(dr, 930, 52, acc)
         cy = 275
     else:  # Sports Premier: crown logo top-left, league name top-right, score card in a gold frame
         sp = os.path.join(HERE, "sp_logo.png")

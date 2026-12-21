@@ -17,6 +17,7 @@ FD = os.path.join(HERE, "fonts") + os.sep
 W, H = 1080, 1350
 GOLD = (255, 214, 0); WHITE = (255, 255, 255)
 STRIP = 40  # bottom strip height
+BRAND = None  # league_pages.py: footer text instead of the Infinite Sport mark
 
 
 def F(w, s): return ImageFont.truetype(FD + "BarlowCondensed-" + w + ".ttf", s)
@@ -31,6 +32,7 @@ STYLE = {
     "fra.1": dict(lines=["Ligue 1"], zones=dict(ucl=4, uel=6, conf=0, po=16, rel=17), emblem=9),
     "ksa.1": dict(lines=["Saudi Pro", "League"], zones=dict(ucl=0, uel=0, conf=0, po=None, rel=16), emblem=2488),
     "tur.1": dict(lines=["Süper Lig"], zones=dict(ucl=2, uel=3, conf=4, po=None, rel=16), emblem=18),
+    "ned.1": dict(lines=["Eredivisie"], zones=dict(ucl=2, uel=3, conf=0, po=16, rel=17), emblem=11),
     "usa.1": dict(lines=["MLS", "Eastern"], zones=dict(ucl=7, uel=9, conf=0, po=None, rel=None),
                   labels=dict(ucl="Playoffs", uel="Play-in"), emblem=19),
     # cups (posted by cups.py)
@@ -196,8 +198,9 @@ def draw_hero(im, hero, fetch):
     d = ImageDraw.Draw(im)
     d.line([(124, 22), (124, 90)], fill=WHITE, width=4)
     d.text((146, 58), "Champions League", font=PF(50), fill=WHITE, anchor="lm")
-    infinity(d, 880, 56, 18, GOLD, 6)
-    d.text((914, 42), "INFINITE", font=F("ExtraBold", 28), fill=WHITE, anchor="lm"); d.text((914, 70), "SPORT", font=F("ExtraBold", 28), fill=GOLD, anchor="lm")
+    if BRAND is None:
+        infinity(d, 880, 56, 18, GOLD, 6)
+        d.text((914, 42), "INFINITE", font=F("ExtraBold", 28), fill=WHITE, anchor="lm"); d.text((914, 70), "SPORT", font=F("ExtraBold", 28), fill=GOLD, anchor="lm")
     # badges + score
     lcx, rcx, cy, R = 190, 890, 232, 92
     for cx, key in ((lcx, "hlogo"), (rcx, "alogo")):
@@ -257,8 +260,9 @@ def render_standings(lg, rows, fetch=None, stats=None, start=1, title=None, zone
         title = title or " ".join(st["lines"]); sz = 66
         while d.textlength(title, font=PF(sz)) > 640 and sz > 30: sz -= 2
         d.text((172, 66), title, font=PF(sz), fill=WHITE, anchor="lm")
-        infinity(d, 872, 60, 20, GOLD, 6)
-        d.text((910, 46), "INFINITE", font=F("ExtraBold", 30), fill=WHITE, anchor="lm"); d.text((910, 76), "SPORT", font=F("ExtraBold", 30), fill=GOLD, anchor="lm")
+        if BRAND is None:
+            infinity(d, 872, 60, 20, GOLD, 6)
+            d.text((910, 46), "INFINITE", font=F("ExtraBold", 30), fill=WHITE, anchor="lm"); d.text((910, 76), "SPORT", font=F("ExtraBold", 30), fill=GOLD, anchor="lm")
         # ---- STANDINGS ribbon directly under the title
         by0, by1 = 116, 168
         sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).polygon([(230, by0 + 6), (850, by0 + 6), (885, by1 + 6), (195, by1 + 6)], fill=(0, 0, 0, 150))
@@ -341,7 +345,7 @@ def render_standings(lg, rows, fetch=None, stats=None, start=1, title=None, zone
     if z["rel"] and start + n - 1 >= z["rel"]: items.append(((255, 70, 70), lb.get("rel", "Relegation")))
     fy0 = H - STRIP; fcy = fy0 + STRIP // 2
     d.rectangle([0, fy0, W, H], fill=(90, 30, 200))
-    ft = "FOLLOW INFINITE SPORT FOR MORE UPDATES"
+    ft = BRAND or "FOLLOW INFINITE SPORT FOR MORE UPDATES"
     lsz = 22
     while True:
         lf = F("Bold", lsz)
