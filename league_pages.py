@@ -447,6 +447,12 @@ def preview_post(lg, now, dry, force):
         return
     # the previous matchweek must be over (no game of this list started already is guaranteed by fixtures())
     mw = FX.matchweek(lg, ms)
+    # only a NEW matchweek: if several clubs have already played their game of this matchweek, the games left are
+    # the tail of a round in progress (e.g. one Monday game) - no preview for those
+    if mw:
+        played = sum(1 for r in table_rows(lg) if r["mp"] >= mw)
+        if played >= 4:
+            return
     key = f"preview:{lg}:{mw or first.strftime('%Y%m%d')}"
     if key in done_keys():
         return
