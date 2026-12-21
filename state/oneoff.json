@@ -75,5 +75,25 @@
    "force": "false",
    "dry_run": "false"
   }
+ },
+ {
+  "at": "2026-12-22T01:35:00+05:45",
+  "workflow": "result.yml",
+  "note": "Chelsea v Aston Villa result + table",
+  "inputs": {
+   "lg": "eng.1",
+   "team": "Chelsea",
+   "args": "--block-day --max-wait 240"
+  }
+ },
+ {
+  "at": "2026-12-22T01:36:00+05:45",
+  "workflow": "result.yml",
+  "note": "Athletic v Real Betis result + table",
+  "inputs": {
+   "lg": "esp.1",
+   "team": "Betis",
+   "args": "--block-day --max-wait 240"
+  }
  }
 ]
