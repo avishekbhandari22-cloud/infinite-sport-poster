@@ -60,3 +60,4 @@
 2026-W51 eng.1 progress Sun
 2026-W51 tur.1 progress Sun
 2026-W52 esp.1 progress Mon
+2026-W52 esp.1 progress Mon
