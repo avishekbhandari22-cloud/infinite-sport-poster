@@ -1,0 +1,47 @@
+name: League pages timer
+# Amisha (21 Dec 2026): seven league Pages (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Süper Lig,
+# Eredivisie). Checks every 10 minutes, all day: results after each kick-off slot, the matchweek preview ~24 h
+# before the first game, the Champions League table after a UCL night. Hands over to a fresh run before the
+# 6 h job limit, so it never depends on GitHub's schedule. Free (public repo).
+on:
+  schedule:
+    - cron: "41 */3 * * *"   # restarts the chain if it ever breaks (an extra copy just waits its turn)
+  push:
+    branches: [main]
+    paths: [".github/workflows/league-timer.yml"]
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: league-timer
+  cancel-in-progress: false
+jobs:
+  timer:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Tick every 10 minutes
+        env:
+          FB_USER_TOKEN_LEAGUES: ${{ secrets.FB_USER_TOKEN_LEAGUES }}
+          FB_PAGE_ID_NBA: ${{ secrets.FB_PAGE_ID_NBA }}
+          FB_PAGE_TOKEN_NBA: ${{ secrets.FB_PAGE_TOKEN_NBA }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          git config user.name poster-bot; git config user.email poster-bot@users.noreply.github.com
+          START=$(date +%s)
+          while true; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            timeout 1500 python league_pages.py tick || echo "tick failed"
+            if [ $(( $(date +%s) - START )) -gt $(( 5*3600 + 30*60 )) ]; then
+              echo "handing over"; gh workflow run league-timer.yml --repo "$REPO" --ref main; break
+            fi
+            sleep 600
+          done

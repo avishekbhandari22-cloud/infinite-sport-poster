@@ -1,9 +1,7 @@
 name: NBA & NFL Updates
 
 on:
-  schedule:
-    - cron: "0 7 * * *"   # 3:00 am ET during daylight time (EDT); post is scheduled for 8:00 am ET
-    - cron: "0 8 * * *"   # 3:00 am ET during standard time (EST)
+  # schedule stopped 21 Dec 2026 (Amisha): the "NBA & NFL Updates" Page became the Premier League Page (league_pages.py)
   workflow_dispatch:
     inputs:
       sport:

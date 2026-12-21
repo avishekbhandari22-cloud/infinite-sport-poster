@@ -1,0 +1,31 @@
+name: League pages test (dry run)
+# Builds every league Page's posts from the last two days WITHOUT posting, and saves the pictures and captions
+# on the league-preview branch for checking. Runs on a push to the league-test branch, or by hand.
+on:
+  push:
+    branches: [league-test]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - env:
+          FB_USER_TOKEN_LEAGUES: ${{ secrets.FB_USER_TOKEN_LEAGUES }}
+          FB_PAGE_ID_NBA: ${{ secrets.FB_PAGE_ID_NBA }}
+          FB_PAGE_TOKEN_NBA: ${{ secrets.FB_PAGE_TOKEN_NBA }}
+        run: |
+          python league_pages.py pages || true
+          python league_pages.py tick --dry-run --force 2>&1 | tee run.log
+      - run: |
+          mkdir -p /tmp/p && cp -r out run.log /tmp/p/ 2>/dev/null || true
+          git config user.name poster-bot; git config user.email poster-bot@users.noreply.github.com
+          git checkout --orphan league-preview && git rm -rqf . && cp -r /tmp/p/* . && git add -A
+          git commit -qm "league preview $(date -u +%FT%H%M)" && git push -f origin league-preview
