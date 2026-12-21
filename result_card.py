@@ -29,6 +29,7 @@ LEAGUE = {
     "eng.1": dict(name="PREMIER LEAGUE", full="PREMIER LEAGUE", emblem=23),
     "ger.1": dict(name="BUNDESLIGA", full="BUNDESLIGA", emblem=10),
     "esp.1": dict(name="LALIGA", full="LALIGA EA SPORTS", emblem=15),
+    "ksa.1": dict(name="SAUDI PRO LEAGUE", full="ROSHN SAUDI LEAGUE", emblem=2488),
 }
 EN = {"Tottenham Hotspur": "Tottenham", "Manchester United": "Man United", "Manchester City": "Man City",
       "Wolverhampton Wanderers": "Wolves", "Brighton & Hove Albion": "Brighton", "Nottingham Forest": "Nott'm Forest",
@@ -38,7 +39,8 @@ DE = {"Borussia Dortmund": "Dortmund", "Bayern Munich": "Bayern", "Bayer Leverku
       "VfB Stuttgart": "Stuttgart", "SC Freiburg": "Freiburg", "FC Cologne": "Köln", "Hamburg SV": "Hamburg"}
 # flag colours for the sweep at the bottom of Infinite Sport cards
 FLAG = {"ita.1": [(0, 146, 70), (255, 255, 255), (206, 43, 55)], "tur.1": [(227, 10, 23), (255, 255, 255), (227, 10, 23)],
-        "ger.1": [(20, 20, 20), (221, 0, 0), (255, 206, 0)], "esp.1": [(198, 11, 30), (255, 196, 0), (198, 11, 30)], "eng.1": [(255, 255, 255), (206, 17, 36), (255, 255, 255)]}
+        "ger.1": [(20, 20, 20), (221, 0, 0), (255, 206, 0)], "esp.1": [(198, 11, 30), (255, 196, 0), (198, 11, 30)], "eng.1": [(255, 255, 255), (206, 17, 36), (255, 255, 255)],
+        "ksa.1": [(0, 108, 53), (255, 255, 255), (0, 108, 53)]}
 # Infinite Sport colours per league; Sports Premier is always black + gold
 PAL = {
     ("is", "tur.1"): dict(top=(30, 6, 0), bot=(120, 36, 0), glow=(255, 120, 10), acc=(255, 140, 30), acc2=(214, 70, 10),
@@ -56,6 +58,9 @@ PAL = {
     ("is", "esp.1"): dict(top=(40, 0, 10), bot=(140, 10, 30), glow=(255, 80, 40), acc=(255, 196, 0), acc2=(200, 10, 30),
                           panel=(44, 4, 10), row=(78, 10, 20), row2=(64, 8, 16), lead=(220, 30, 40), pts=(255, 214, 0),
                           line=(255, 120, 90), head=(120, 10, 24)),
+    ("is", "ksa.1"): dict(top=(30, 20, 0), bot=(110, 78, 0), glow=(255, 196, 40), acc=(255, 204, 40), acc2=(0, 120, 60),
+                          panel=(26, 18, 4), row=(48, 34, 8), row2=(38, 27, 6), lead=(196, 140, 10), pts=(255, 214, 0),
+                          line=(255, 200, 80), head=(70, 50, 8)),
     ("sp", None): dict(top=(10, 8, 6), bot=(56, 40, 6), glow=(255, 196, 30), acc=(255, 198, 40), acc2=(200, 20, 30),
                        panel=(12, 12, 14), row=(26, 24, 20), row2=(18, 17, 15), lead=(150, 104, 10), pts=(255, 198, 40),
                        line=(210, 160, 40), head=(46, 36, 10)),
@@ -70,7 +75,8 @@ def grad(a, b, t): return tuple(int(x + (y - x) * max(0, min(1, t))) for x, y in
 
 
 def nice(lg, name):
-    return {"tur.1": TR, "ita.1": IT, "eng.1": EN, "ger.1": DE, "esp.1": {"Atlético Madrid": "Atlético", "Athletic Club": "Athletic", "Real Sociedad": "R. Sociedad", "Deportivo La Coruña": "Deportivo"}}.get(lg, {}).get(name, name)
+    return {"tur.1": TR, "ita.1": IT, "eng.1": EN, "ger.1": DE, "esp.1": {"Atlético Madrid": "Atlético", "Athletic Club": "Athletic", "Real Sociedad": "R. Sociedad", "Deportivo La Coruña": "Deportivo"},
+            "ksa.1": {"Al Qadsiah": "Al Qadsiah", "Al Ittihad Jeddah": "Al Ittihad"}}.get(lg, {}).get(name, name)
 
 
 def hexcol(h, fb):
@@ -275,7 +281,7 @@ def score_card(im, dr, theme, lg, m, fetch, pal):
             initials(dr, cx, cy - 20, nm, 170, col)
     # score
     sc = f"{m['hs']} - {m['as_']}"
-    chrome_text(im, 540, cy - 36, sc, IN(176))
+    dr.text((540, cy - 36), sc, IN(176), WHITE, "mm")  # solid flat pure white (no chrome, glow or shadow)
     dr = type(dr)(im)
     pill_y = cy + 74
     if theme == "is":
