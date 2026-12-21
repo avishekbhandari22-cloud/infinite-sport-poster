@@ -71,6 +71,7 @@ def s(v): return int(round(v * K))
 def BC(w, z): return ImageFont.truetype(FD + "BarlowCondensed-" + w + ".ttf", max(6, s(z)))
 def PO(z): return ImageFont.truetype(FD + "Poppins-Bold.ttf", max(6, s(z)))
 def IN(z, it=False): return ImageFont.truetype(FD + ("InterDisplay-BlackItalic.otf" if it else "InterDisplay-Black.otf"), max(6, s(z)))
+def lift(c, k=1.45, add=14): return tuple(min(255, int(v * k + add)) for v in c[:3])
 def grad(a, b, t): return tuple(int(x + (y - x) * max(0, min(1, t))) for x, y in zip(a, b))
 
 
@@ -338,7 +339,7 @@ def table(im, dr, theme, lg, rows, fetch, pal, y0, hl):
     acc = pal["acc"]
     name = LEAGUE[lg]["name"]
     # heading
-    hy = max(y0 + 22, 600 if theme == "is" else 612)
+    hy = max(y0 + 20, 588 if theme == "is" else 600)
     if theme == "is":
         if pal.get("tricolor"):
             for i, c in enumerate(((0, 146, 70), WHITE, (206, 43, 55))):
@@ -355,36 +356,43 @@ def table(im, dr, theme, lg, rows, fetch, pal, y0, hl):
         dr.rrect([28, hy - 30, 1052, hy + 30], 8, fill=acc)
         dr.text((540, hy + 1), f"{name} STANDINGS · TOP 10", IN(38, True), (16, 12, 4), "mm")
     # panel
-    px0, px1 = 34, 1046
-    ty = hy + 44
-    rh = 56
-    hh = 46
-    dr.rrect([px0, ty, px1, ty + hh + rh * 10 + 10], 18, fill=pal["panel"] + (235,), outline=pal["line"] + (160,), width=2)
-    cols = dict(pos=82, logo=158, team=196, p=742, gd=850, pts=962)
+    px0, px1 = 26, 1054
+    ty = hy + 40
+    rh = 61
+    hh = 50
+    # Dec 2026 (Amisha): the table must stand out, not sit in the background -> drop shadow + solid panel + bright frame
+    ph = hh + rh * 10 + 12
+    shp = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(shp).rounded_rectangle(
+        [s(px0 - 4), s(ty + 4), s(px1 + 4), s(ty + ph + 16)], s(22), fill=(0, 0, 0, 200))
+    im.alpha_composite(shp.filter(ImageFilter.GaussianBlur(s(14))))
+    dr = D(im)
+    dr.rrect([px0, ty, px1, ty + ph], 18, fill=pal["panel"] + (255,), outline=pal["line"] + (255,), width=3)
+    cols = dict(pos=78, logo=156, team=200, p=736, gd=852, pts=970)
     dr.rrect([px0 + 6, ty + 6, px1 - 6, ty + hh], 12, fill=pal["head"])
-    hf = BC("ExtraBold", 30)
+    hf = BC("ExtraBold", 34)
     hcol = acc if theme == "sp" else WHITE
     for k, t, an in (("pos", "#", "mm"), ("team", "TEAM" if theme == "is" else "CLUB", "lm"), ("p", "P", "mm"), ("gd", "GD", "mm"), ("pts", "PTS", "mm")):
         dr.text((cols[k], ty + 6 + (hh - 6) / 2), t, hf, hcol, an)
     y = ty + hh + 4
     for i, r in enumerate(rows[:10]):
         lead = i == 0
-        fill = pal["lead"] if lead else (pal["row"] if i % 2 == 0 else pal["row2"])
+        fill = pal["lead"] if lead else lift(pal["row"] if i % 2 == 0 else pal["row2"])
         dr.rrect([px0 + 8, y + 3, px1 - 8, y + rh - 3], 10, fill=fill)
+        dr.line([px0 + 18, y + 5, px1 - 18, y + 5], fill=lift(fill, 1.6, 40), width=1)  # glossy top edge
         if r.get("tid") in hl:  # tonight's two clubs: thin accent edge
             dr.rrect([px0 + 8, y + 3, px1 - 8, y + rh - 3], 10, outline=acc if not lead else WHITE, width=3)
         cyr = y + rh / 2
-        dr.text((cols["pos"], cyr), str(r["pos"]), IN(30), WHITE, "mm")
+        dr.text((cols["pos"], cyr), str(r["pos"]), IN(36), WHITE, "mm")
         logo = fetch(r.get("logo"), 160) if (fetch and r.get("logo")) else None
-        if not paste_logo(im, logo, cols["logo"], cyr, 46, shadow=False):
-            initials(dr, cols["logo"], cyr, r["team"], 36, (90, 90, 100))
+        if not paste_logo(im, logo, cols["logo"], cyr, 54, shadow=False):
+            initials(dr, cols["logo"], cyr, r["team"], 42, (90, 90, 100))
         nm = nice(lg, r["team"])
-        dr.text((cols["team"], cyr), nm, dr.fit(nm, lambda z: PO(z), 31, 500), WHITE, "lm")
-        dr.text((cols["p"], cyr), str(r["mp"]), PO(31), WHITE, "mm")
-        gd = r["gd"]; dr.text((cols["gd"], cyr), f"+{gd}" if gd > 0 else str(gd), PO(31), WHITE, "mm")
-        dr.text((cols["pts"], cyr), str(r["pts"]), IN(36), WHITE if lead and theme == "sp" else pal["pts"], "mm")
+        dr.text((cols["team"], cyr), nm, dr.fit(nm, lambda z: PO(z), 38, 480), WHITE, "lm")
+        dr.text((cols["p"], cyr), str(r["mp"]), PO(37), WHITE, "mm")
+        gd = r["gd"]; dr.text((cols["gd"], cyr), f"+{gd}" if gd > 0 else str(gd), PO(37), WHITE, "mm")
+        dr.text((cols["pts"], cyr), str(r["pts"]), IN(46), WHITE if lead and theme == "sp" else pal["pts"], "mm")
         y += rh
-    return ty + hh + rh * 10 + 10
+    return ty + ph
 
 
 def render_card(theme, lg, m, rows, fetch=None, matchweek=None):
