@@ -293,7 +293,10 @@ def post(ready, dry_run, out="out", gap=20, ronaldo=False, style="table", captio
         try:
             res = sp.fb_post_photo(page, token, item["png"], item["caption"])
         except Exception as e:
-            print(f"[{lg}] ERROR posting: {e}", file=sys.stderr)
+            fbmsg = ""
+            try: fbmsg = e.read().decode()[:400]
+            except Exception: pass
+            print(f"[{lg}] ERROR posting: {e} {fbmsg}", file=sys.stderr)
             continue
         post_id = res.get("post_id") or res.get("id")
         print(f"[{lg}] posted {post_id}")
