@@ -165,6 +165,34 @@ def caption(theme, m, r):
                       *g, "", "Did you call this result? 👇", f"#SportsPremier {m['tags']} {tag}"])
 
 
+def combo(p, rs):
+    """The fixtures picture updated: 22 Dec results filled in, 23 Dec fixtures left as they are."""
+    im = Image.open(f"{A}/update_{p}.png").convert("RGB").resize((s(W), s(H)), Image.LANCZOS); dr = D(im)
+    off = 0 if p == "is" else -4
+    for k, y in (("fb", 425), ("inter", 657)):
+        m, r = M[k], rs[k]; w = m[winner(r)].upper(); x = f"{r['hs']} - {r['as_']}"
+        dr.text((550, y + off + 1), x, dr.fit(x, RC.PO, 50, 136), (10, 15, 44), "mm")
+        t = f"{w} WIN THE SUPERCOPPA" if m["final"] else f"{w} QUALIFY FOR THE ROUND OF 16"
+        t += f" ({r['pens'][0]}-{r['pens'][1]} PENS)" if r["pens"] else (" (AFTER EXTRA TIME)" if r["aet"] else "")
+        dr.text((550, y + off + 95), t, dr.fit(t, lambda z: BC("Bold", z), 32, 650), (255, 214, 10), "mm")
+    return im
+
+
+def combo_caption(p, rs):
+    L = []
+    for k in ("fb", "inter"):
+        m, r = M[k], rs[k]; w = m[winner(r)]
+        ex = f" ({r['pens'][0]}-{r['pens'][1]} pens)" if r["pens"] else (" (after extra time)" if r["aet"] else "")
+        L.append((f"{m['home']} {r['hs']}-{r['as_']} {m['away']}{ex}", f"{w} win the Supercoppa Italiana" if m["final"] else f"{w} qualify for the Turkish Cup Round of 16"))
+    if p == "is":
+        return "\n".join(["⚽ RESULTS – 22 December", *[f"{a} – {b}" for a, b in L], "", "📅 FIXTURES – 23 December (GMT)",
+                          "Al Ahli vs Al Nassr – 16:00 (Saudi Super Cup final)", "Galatasaray vs Muşspor – 17:30 (Turkish Cup, 5th round)", "",
+                          "Who wins next? 👇", "#SupercoppaItaliana #TurkishCup #SaudiSuperCup #AlNassr #Galatasaray #InfiniteSport"])
+    return "\n".join(["🏁 Last night's cup results are in!", "", *[f"✅ {b}: {a}" for a, b in L], "",
+                      "Next up on Wednesday: Al Nassr face Al Ahli for the Saudi Super Cup (16:00 GMT), then Galatasaray host Muşspor (17:30 GMT).", "",
+                      "Ronaldo's Al Nassr or Al Ahli? 👇", "#SportsPremier #SaudiSuperCup #Football"])
+
+
 def post(p, sid, img, cap):
     page, token = RP.sp_token() if p == "sp" else (os.environ.get("FB_PAGE_ID"), os.environ.get("FB_PAGE_TOKEN"))
     if not (page and token): print(f"[{p}] no Facebook key"); return False
@@ -190,6 +218,24 @@ def main():
         for p in pages:
             img, cap = Image.open(f"{A}/fixtures_{p}.png"), open(f"{A}/fixtures_{p}.txt", encoding="utf-8").read().strip()
             ok &= True if a.test else post(p, "cup-fixtures-20261222", img, cap)
+        sys.exit(0 if ok else "NOT POSTED on every page")
+    if a.key == "combo":   # needs the Fenerbahce score by hand (--score/--pens/--aet) or from TheSportsDB; Inter-Lazio from ESPN
+        two = lambda t: tuple(int(x) for x in t.split("-")); rs = {}
+        if a.score: rs["fb"] = dict(hs=two(a.score)[0], as_=two(a.score)[1], hg=[], ag=[], pens=two(a.pens) if a.pens else None, aet=a.aet)
+        if a.test: rs = {k: rs.get("fb", dict(hs=1, as_=0, pens=None, aet=False)) for k in ("fb", "inter")}
+        end = RP.NOW() + dt.timedelta(minutes=340)
+        while len(rs) < 2:
+            for k in ("fb", "inter"):
+                try: rs[k] = rs.get(k) or final(M[k])
+                except Exception as e: print("score check failed:", str(e)[:100], flush=True)
+            rs = {k: v for k, v in rs.items() if v}
+            if len(rs) < 2:
+                if RP.NOW() > end: sys.exit("scores not confirmed in time - nothing posted")
+                time.sleep(120)
+        if not a.test: time.sleep(max(0, a.after * 60))
+        for p in pages:
+            img, cap = combo(p, rs), combo_caption(p, rs); img.save(f"out/combo_{p}_result.png"); print(f"[{p}]\n{cap}\n")
+            if not a.test: ok &= post(p, "cup-update-20261222", img, cap)
         sys.exit(0 if ok else "NOT POSTED on every page")
     m = M[a.key]; sid = "cup-" + a.key
     if a.score:
