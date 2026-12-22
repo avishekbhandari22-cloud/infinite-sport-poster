@@ -95,5 +95,15 @@
    "team": "Betis",
    "args": "--block-day --max-wait 240"
   }
+ },
+ {
+  "at": "2026-12-23T23:20:00+05:45",
+  "workflow": "cup-result.yml",
+  "note": "Galatasaray v Mus result card (both pages)",
+  "inputs": {
+   "key": "gs",
+   "after": "45",
+   "flags": "--pages is,sp"
+  }
  }
 ]
