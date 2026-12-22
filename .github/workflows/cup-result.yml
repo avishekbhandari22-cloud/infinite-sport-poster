@@ -1,0 +1,40 @@
+name: Cup result post (both pages)
+on:
+  workflow_dispatch:
+    inputs:
+      key: { description: "fb, inter, nassr, gs or fixtures", default: "fb" }
+      score: { description: "final score home-away, e.g. 3-0 (empty = wait for it)", default: "" }
+      hg: { description: "home scorers, split by ;", default: "" }
+      ag: { description: "away scorers, split by ;", default: "" }
+      pens: { description: "penalties home-away, e.g. 4-2", default: "" }
+      after: { description: "minutes after full time", default: "17" }
+      flags: { description: "--test (post nothing), --aet, or empty", default: "--test" }
+permissions:
+  contents: write
+jobs:
+  run:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - env:
+          PYTHONUNBUFFERED: "1"
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+          K: ${{ inputs.key }}
+          S: ${{ inputs.score }}
+          HG: ${{ inputs.hg }}
+          AG: ${{ inputs.ag }}
+          PENS: ${{ inputs.pens }}
+          AFTER: ${{ inputs.after }}
+          FLAGS: ${{ inputs.flags }}
+        run: |
+          if [ "$K" = fixtures ]; then python cup_result.py --fixtures $FLAGS
+          else python cup_result.py --key "$K" --score "$S" --hg "$HG" --ag "$AG" --pens "$PENS" --after "$AFTER" $FLAGS; fi
