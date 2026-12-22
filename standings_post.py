@@ -16,6 +16,21 @@ ESPN = "https://site.api.espn.com/apis/v2/sports/soccer/{lg}/standings"
 ESPN_SB = "https://site.api.espn.com/apis/site/v2/sports/soccer/{lg}/scoreboard?dates={d}"
 GRAPH = "https://graph.facebook.com/v21.0"
 
+
+def _swap_page_key():
+    """Dec 2026: FB_PAGE_TOKEN may be a never-expiring USER key from Meta's token tool; swap it for the page's own key."""
+    page, tok = os.environ.get("FB_PAGE_ID"), os.environ.get("FB_PAGE_TOKEN")
+    if page and tok:
+        try:
+            r = json.load(urllib.request.urlopen(f"{GRAPH}/{page}?fields=access_token&access_token={tok}", timeout=30))
+            if r.get("access_token"):
+                os.environ["FB_PAGE_TOKEN"] = r["access_token"]
+        except Exception:
+            pass
+
+
+_swap_page_key()
+
 LEAGUES = {
     "eng.1": dict(name="Premier League", short="Premier League", accent=(56, 0, 60), zones=[(4, "ucl"), (5, "uel")], rel=3),
     "esp.1": dict(name="La Liga", short="La Liga", accent=(190, 30, 45), zones=[(4, "ucl"), (5, "uel")], rel=3),
