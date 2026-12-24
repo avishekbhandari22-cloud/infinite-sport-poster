@@ -123,7 +123,11 @@ def fixtures(lg, now, results=False):
     if lg == UCL and ms[0]["t"] - now > dt.timedelta(days=3):  # Monday post: only this week's Champions League games
         return []
     end = ms[0]["t"] + dt.timedelta(days=4)
-    return [m for m in ms if m["t"] <= end][:18 if lg == UCL else 12]
+    out, teams = [], set()  # 24 Dec 2026: each club once only - its second game belongs to the next matchweek
+    for m in ms:
+        if m["t"] <= end and not teams & {m["h"], m["a"]}:
+            teams |= {m["h"], m["a"]}; out.append(m)
+    return out[:18 if lg == UCL else 12]
 
 
 def render(lg, ms, mw=None, results=False, progress=False):
