@@ -278,6 +278,10 @@ def main():
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc)
     item = build(a.comp, now, a.hours)
+    cf = f"cap_{a.comp}_{now:%Y-%m-%d}.txt"  # Dec 2026: hand-written caption for a one-off post, used only on that UTC day
+    if os.path.exists(cf):
+        item["caption"] = open(cf, encoding="utf-8").read().strip()
+        item.pop("hero", None)
     os.makedirs("out", exist_ok=True)
     for i, p in enumerate(item["pics"], 1):
         p.save(f"out/{a.comp}_{i}.png")
