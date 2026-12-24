@@ -33,6 +33,7 @@ STYLE = {
     "ksa.1": dict(lines=["Saudi Pro", "League"], zones=dict(ucl=0, uel=0, conf=0, po=None, rel=16), emblem=2488),
     "tur.1": dict(lines=["Süper Lig"], zones=dict(ucl=2, uel=3, conf=4, po=None, rel=16), emblem=18),
     "ned.1": dict(lines=["Eredivisie"], zones=dict(ucl=2, uel=3, conf=0, po=16, rel=17), emblem=11),
+    "por.1": dict(lines=["Liga Portugal"], zones=dict(ucl=3, uel=4, conf=5, po=16, rel=17), emblem=14),
     "usa.1": dict(lines=["MLS", "Eastern"], zones=dict(ucl=7, uel=9, conf=0, po=None, rel=None),
                   labels=dict(ucl="Playoffs", uel="Play-in"), emblem=19),
     # cups (posted by cups.py)

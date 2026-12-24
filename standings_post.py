@@ -40,6 +40,7 @@ LEAGUES = {
     "ksa.1": dict(name="Saudi Pro League", short="Saudi Pro League", accent=(0, 100, 60), zones=[(3, "acl")], rel=3),
     "tur.1": dict(name="Süper Lig", short="Süper Lig", accent=(200, 10, 30), zones=[(2, "ucl"), (3, "uel")], rel=3),
     "ned.1": dict(name="Eredivisie", short="Eredivisie", accent=(230, 100, 0), zones=[(2, "ucl"), (3, "uel")], rel=2),
+    "por.1": dict(name="Liga Portugal", short="Liga Portugal", accent=(0, 100, 60), zones=[(3, "ucl"), (4, "uel")], rel=2),
     "usa.1": dict(name="MLS", short="MLS", accent=(15, 15, 20), zones=[], rel=0),
 }
 GROUPS = {
@@ -332,6 +333,7 @@ TOP_CLUBS = {
     "fra.1": ["paris saint", "psg", "marseille", "monaco", "lyon", "lille"],
     "ksa.1": ["nassr", "hilal", "qad", "ittihad"],
     "tur.1": ["galatasaray", "fenerbah", "besiktas", "beşiktaş", "trabzon"],
+    "por.1": ["porto", "benfica", "sporting cp", "sporting lisbon"],
 }
 
 
@@ -377,14 +379,14 @@ def caption(lg, groups, results):
 
 # ----------------------------------------------------------------- new style: table caption + two comments
 IMG_NAME = {"eng.1": "premier_league", "esp.1": "la_liga", "ita.1": "serie_a", "ger.1": "bundesliga",
-            "fra.1": "ligue_1", "ksa.1": "saudi_pro_league", "tur.1": "super_lig", "usa.1": "mls_eastern"}
+            "fra.1": "ligue_1", "ksa.1": "saudi_pro_league", "tur.1": "super_lig", "usa.1": "mls_eastern", "por.1": "liga_portugal"}
 # language of the 2nd comment. Premier League and MLS: English only (one comment).
-LOCAL_LANG = {"ita.1": "it", "esp.1": "es", "ger.1": "de", "fra.1": "fr", "ksa.1": "ar", "tur.1": "tr"}
+LOCAL_LANG = {"ita.1": "it", "esp.1": "es", "ger.1": "de", "fra.1": "fr", "ksa.1": "ar", "tur.1": "tr", "por.1": "pt"}
 SCOPE_EN = {"eng.1": "the Premier League", "esp.1": "La Liga", "ita.1": "Serie A", "ger.1": "the Bundesliga",
-            "fra.1": "Ligue 1", "ksa.1": "the Saudi Pro League", "tur.1": "the Süper Lig", "usa.1": "the Eastern Conference"}
+            "fra.1": "Ligue 1", "ksa.1": "the Saudi Pro League", "tur.1": "the Süper Lig", "usa.1": "the Eastern Conference", "por.1": "Liga Portugal"}
 TITLE_EN = {"eng.1": "the Premier League", "esp.1": "La Liga", "ita.1": "the Scudetto", "ger.1": "the Bundesliga",
-            "fra.1": "Ligue 1", "ksa.1": "the Saudi Pro League", "tur.1": "the Süper Lig", "usa.1": "the MLS Cup"}
-LG_LOCAL = {"it": "Serie A", "es": "La Liga", "de": "Bundesliga", "fr": "Ligue 1", "ar": "دوري روشن السعودي", "tr": "Süper Lig"}
+            "fra.1": "Ligue 1", "ksa.1": "the Saudi Pro League", "tur.1": "the Süper Lig", "usa.1": "the MLS Cup", "por.1": "Liga Portugal"}
+LG_LOCAL = {"it": "Serie A", "es": "La Liga", "de": "Bundesliga", "fr": "Ligue 1", "ar": "دوري روشن السعودي", "tr": "Süper Lig", "pt": "Liga Portugal"}
 
 
 def _unbeaten(rows):
@@ -473,8 +475,8 @@ def _pts(lang, n):
         return f"{n} puan"
     if lang == "ar":
         return "نقطة واحدة" if n == 1 else "نقطتين" if n == 2 else f"{n} نقاط" if 3 <= n <= 10 else f"{n} نقطة"
-    one = {"en": "point", "it": "punto", "es": "punto", "de": "Punkt", "fr": "point"}[lang]
-    many = {"en": "points", "it": "punti", "es": "puntos", "de": "Punkte", "fr": "points"}[lang]
+    one = {"en": "point", "it": "punto", "es": "punto", "de": "Punkt", "fr": "point", "pt": "ponto"}[lang]
+    many = {"en": "points", "it": "punti", "es": "puntos", "de": "Punkte", "fr": "points", "pt": "pontos"}[lang]
     return f"{n} {one if n == 1 else many}"
 
 
@@ -505,6 +507,10 @@ PH = {
                gap="{a} يتصدر بفارق {n} عن {b}.", level="{a} و {b} متعادلان في الصدارة برصيد {n}.",
                title_q="من سيفوز بلقب الدوري؟ \U0001F447", spread="فارق {n} فقط بين الفرق الأربعة الأولى في {lg}. \U0001F525",
                top4_q="من سيحسم المراكز الأربعة الأولى؟ \U0001F447"),
+    "pt": dict(unb1="{a}: a única equipa invicta na {lg}. \U0001F525", unb2="{a} e {b}: as únicas equipas invictas na {lg}. \U0001F525",
+               gap="{a} lidera com {n} de vantagem sobre {b}.", level="{a} e {b} estão empatados no topo com {n}.",
+               title_q="Quem vai ser campeão? \U0001F447", spread="Apenas {n} separam os quatro primeiros na {lg}. \U0001F525",
+               top4_q="Quem acaba no top 4? \U0001F447"),
     "tr": dict(unb1="{a}, {lg}'de yenilgisi olmayan tek takım. \U0001F525", unb2="{a} ve {b}, {lg}'de yenilgisi olmayan iki takım. \U0001F525",
                gap="{a} zirvede, {b} ile arasında {n} fark var.", level="{a} ve {b} {n} ile zirvede eşit.",
                title_q="Bu sezon Süper Lig şampiyonu kim olur? \U0001F447", spread="{lg}'de ilk dört takım arasında sadece {n} fark var. \U0001F525",

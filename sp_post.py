@@ -8,10 +8,10 @@ import sp_poster as SP
 
 STATE = "state/posted_sp.json"
 TAG = {"eng.1": "PremierLeague", "esp.1": "LaLiga", "ita.1": "SerieA", "ger.1": "Bundesliga", "fra.1": "Ligue1",
-       "ksa.1": "SaudiProLeague", "tur.1": "SuperLig", "uefa.champions": "ChampionsLeague", "uefa.europa": "EuropaLeague",
+       "ksa.1": "SaudiProLeague", "tur.1": "SuperLig", "por.1": "LigaPortugal", "uefa.champions": "ChampionsLeague", "uefa.europa": "EuropaLeague",
        "uefa.europa.conf": "ConferenceLeague"}
 NICE = {"eng.1": "Premier League", "esp.1": "LaLiga", "ita.1": "Serie A", "ger.1": "Bundesliga", "fra.1": "Ligue 1",
-        "ksa.1": "Saudi Pro League", "tur.1": "Süper Lig", "uefa.champions": "Champions League",
+        "ksa.1": "Saudi Pro League", "tur.1": "Süper Lig", "por.1": "Liga Portugal", "uefa.champions": "Champions League",
         "uefa.europa": "Europa League", "uefa.europa.conf": "Conference League"}
 CLOSE = ["Who finishes on top? Drop your pick below 👇", "Your team's position? Tell us in the comments 👇",
          "Title race or runaway leader? 👇", "Which team surprised you most this week? 👇"]

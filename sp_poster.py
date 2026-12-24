@@ -17,6 +17,7 @@ SPCFG = {
     "ita.1": dict(title=["SERIE A"], style="it", name="SERIE A", sw=335, cut=327, tb=330),
     "fra.1": dict(title=["LIGUE 1"], style="it", name="LIGUE 1", sw=339, cut=331, tb=330),
     "ksa.1": dict(title=["SAUDI PRO", "LEAGUE"], style="it", name="ROSHN SAUDI PRO LEAGUE", sw=343, cut=335, tb=300),
+    "por.1": dict(title=["LIGA", "PORTUGAL"], style="it", name="LIGA PORTUGAL", sw=340, cut=340, tb=230, bg=((4, 60, 38), (120, 14, 24)), stripe=(10, 70, 40)),
     "uefa.champions": dict(title=["CHAMPIONS", "LEAGUE"], style="it", name="UEFA CHAMPIONS LEAGUE", sw=331, cut=323, tb=290, cup=True),
     "uefa.europa": dict(title=["EUROPA", "LEAGUE"], style="it", name="UEFA EUROPA LEAGUE", tw=400, sw=338, cut=330, tb=390, cup=True),
     "uefa.europa.conf": dict(title=["CONFERENCE", "LEAGUE"], style="it", name="UEFA CONFERENCE LEAGUE", tw=412, sw=360, cut=352, tb=390, cup=True),
