@@ -213,7 +213,13 @@ def main():
     ap.add_argument("--key", default=""); ap.add_argument("--score", default=""); ap.add_argument("--hg", default=""); ap.add_argument("--ag", default="")
     ap.add_argument("--pens", default=""); ap.add_argument("--aet", action="store_true"); ap.add_argument("--pages", default="is,sp")
     ap.add_argument("--after", type=int, default=17); ap.add_argument("--test", action="store_true"); ap.add_argument("--fixtures", action="store_true")
+    ap.add_argument("--ready", default="", help="post ready-made pictures cup_assets/NAME_is.jpg / NAME_sp.jpg with NAME_is.txt / NAME_sp.txt (once per page)")
     a = ap.parse_args(); pages = a.pages.split(","); os.makedirs("out", exist_ok=True); ok = True
+    if a.ready:
+        for p in pages:
+            img, cap = Image.open(f"{A}/{a.ready}_{p}.jpg").convert("RGB"), open(f"{A}/{a.ready}_{p}.txt", encoding="utf-8").read().strip()
+            print(f"[{p}] {img.size}\n{cap}\n"); ok &= True if a.test else post(p, "ready-" + a.ready, img, cap)
+        sys.exit(0 if ok else "NOT POSTED on every page")
     if a.fixtures:
         for p in pages:
             img, cap = Image.open(f"{A}/fixtures_{p}.png"), open(f"{A}/fixtures_{p}.txt", encoding="utf-8").read().strip()
