@@ -85,6 +85,14 @@ def main():
     if len(ms) != 10 or ms[0]["t"].date() != dt.date(2026, 12, 26):
         sys.exit(f"unexpected fixtures ({len(ms)} games) - not posting")
     mw = FX.matchweek(LG, ms) or 17
+    for m in ms:
+        for k in ("h", "a"): m[k] = {"C Palace": "Crystal Palace"}.get(m[k], m[k])
+    plain = X.crest
+    def crest(im, url, cx, cy, hh, name):  # the navy Spurs crest needs a white disc on the dark rows
+        if name in ("Spurs", "Tottenham"):
+            r = hh / 2 + 3; ImageDraw.Draw(im).ellipse([X.s(cx - r), X.s(cy - r), X.s(cx + r), X.s(cy + r)], fill=(250, 250, 252)); hh *= 0.84
+        plain(im, url, cx, cy, hh, name)
+    X.crest = crest
     img = top_is(FX.render(LG, ms, mw), ms, mw) if a.page == "is" else top_sp(X.render(LG, ms, mw), ms, mw)
     cap = caption(a.page, ms, mw); os.makedirs("out", exist_ok=True); png = sp.to_png(img)
     open(f"out/boxing_{a.page}.png", "wb").write(png); open(f"out/boxing_{a.page}.txt", "w", encoding="utf-8").write(cap); print(cap)
