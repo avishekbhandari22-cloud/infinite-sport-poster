@@ -1,0 +1,40 @@
+name: EFL Championship table
+on:
+  workflow_dispatch:
+    inputs:
+      pages: { description: "is, sp or both separated by a space", default: "is sp" }
+      dry_run: { description: "true = build only, do not post", default: "true" }
+permissions:
+  contents: write
+concurrency:
+  group: efl-table
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt && sudo apt-get install -y fonts-dejavu-core >/dev/null
+      - name: Build and post
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+          PAGES: ${{ inputs.pages }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          RC=0
+          for p in $PAGES; do
+            if [ "$DRY" = "false" ]; then python efl_table.py --page "$p" || RC=1; else python efl_table.py --page "$p" --dry-run || RC=1; fi
+          done
+          exit $RC
+      - name: Publish preview (dry run only)
+        if: ${{ inputs.dry_run != 'false' }}
+        run: |
+          mkdir -p /tmp/p && cp out/efl_* /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-efl
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm preview && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-efl
