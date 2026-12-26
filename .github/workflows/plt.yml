@@ -1,0 +1,53 @@
+name: Premier League Table - England
+# Automatic posts for the page "Premier League Table - England" only. Times are UTC, Nepal = UTC+5:45. See plt.py.
+on:
+  schedule:
+    - cron: "37 17 * * *"   # night: waits for the games to finish, everything out by 4:15 am Nepal
+    - cron: "41 20 * * *"   # backup start for the night run
+    - cron: "43 22 * * *"   # 5:00 am Nepal check: posts anything missed, confirms the posts are on the page
+    - cron: "11 3 * * *"    # 10:00 am Nepal: fixtures, one day before the round
+    - cron: "33 4 * * *"    # backup for the fixtures
+  workflow_dispatch:
+    inputs:
+      mode: { description: "demo, key, tables, check, fixtures", default: "demo" }
+      only: { description: "eng.1,eng.2,uefa.champions", default: "eng.1,eng.2,uefa.champions" }
+      dry_run: { description: "true = build only, do not post", default: "true" }
+permissions:
+  contents: write
+concurrency:
+  group: plt
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Run
+        env:
+          FB_PAGE_TOKEN_PLT: ${{ secrets.FB_PAGE_TOKEN_PLT }}
+          CRON: ${{ github.event.schedule }}
+          MODE: ${{ inputs.mode }}
+          ONLY: ${{ inputs.only || 'eng.1,eng.2,uefa.champions' }}
+          DRY: ${{ github.event_name != 'schedule' && inputs.dry_run != 'false' && '--dry-run' || '' }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          case "$CRON" in
+            "37 17 * * *"|"41 20 * * *") MODE=night ;;
+            "43 22 * * *") MODE=check ;;
+            "11 3 * * *") MODE=fixtures10 ;;
+            "33 4 * * *") MODE=fixtures ;;
+          esac
+          python plt.py "$MODE" --only "$ONLY" $DRY
+      - name: Keep the pictures
+        if: ${{ always() }}
+        run: |
+          ls out/plt_* >/dev/null 2>&1 || exit 0
+          mkdir -p /tmp/p && cp out/plt_* /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-plt
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm preview && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-plt
