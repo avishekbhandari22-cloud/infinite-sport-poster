@@ -188,7 +188,7 @@ def draw_table(lg, rows, club, hot=()):
 def draw_fixtures(lg, ms, mw, hot=()):
     im = Image.new("RGBA", (s(W), s(H)), (0, 0, 0, 255)); emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); tz, zl = ZoneInfo(FX.TZ[lg][0]), FX.zone_label(lg, ms[0]["t"])
     t = NAME[lg].upper(); d.text((s(196), s(66)), t, font=fit(d, t, BC, 88, 850), fill=WHITE, anchor="lm")
-    d.text((s(198), s(136)), f"MATCHWEEK {mw} FIXTURES" if mw and lg != CL else "THIS WEEK'S FIXTURES", font=BC(50), fill=YEL, anchor="lm")
+    d.text((s(198), s(136)), f"{'MATCHDAY' if lg == CL else 'MATCHWEEK'} {mw} FIXTURES" if mw else "THIS WEEK'S FIXTURES", font=BC(50), fill=YEL, anchor="lm")
     d.text((s(1054), s(184)), f"Kick-off times: {zl}", font=BB(26), fill=(200, 200, 205), anchor="rm")
     if hot: d.text((s(26), s(184)), "Premier League clubs in yellow", font=BB(26), fill=YEL, anchor="lm")
     days = []
@@ -240,7 +240,7 @@ def cap_fix(lg, ms, mw, hot):
     tz = ZoneInfo(FX.TZ[lg][0]); f = lambda m: f"{m['h']} vs {m['a']} – {m['t'].astimezone(tz):%a} " + ("TBC" if m["tbd"] else f"{m['t'].astimezone(tz):%H:%M}")
     if lg == CL:
         e = [m for m in ms if m["h"] in hot or m["a"] in hot]
-        out = ["⭐ Champions League this week" + (": the Premier League clubs in action" if e else ""), ""] + [f"• {f(m)}" for m in (e or ms)] + ["", f"{len(ms)} games in total."]
+        out = [(f"⭐ Champions League Matchday {mw}" if mw else "⭐ Champions League this week") + (": the Premier League clubs in action" if e else ""), ""] + [f"• {f(m)}" for m in (e or ms)] + ["", f"{len(ms)} games in total."]
     else: out = [f"📅 {NAME[lg]}" + (f" Matchweek {mw}" if mw else "") + " fixtures", ""] + [f"• {f(m)}" for m in ms]
     return "\n".join(out + [f"Kick-off times in {FX.zone_label(lg, ms[0]['t'])}.", "", "Your score predictions? 👇", "", TAG[lg]])
 
@@ -408,6 +408,37 @@ def fixtures(only, dry, force=False, wait=False):
     return ok
 
 
+def showcase(now, dry):
+    """One public post of everything, right now (Amisha, 26 Dec). Own record names, so no scheduled post is skipped because of it."""
+    ok = True; d = f"{now:%Y-%m-%d}"; L = lambda n: nm(ALIAS.get(n, n), n); gap = lambda: None if dry else time.sleep(20)
+    playing = {lg: sum(e["competitions"][0]["status"]["type"]["state"] in ("in", "pre") and e["date"][:10] == d for e in MD.fetch_events(lg, now)) for lg in (PL, CH)}
+    for lg in (CL, CH, PL):
+        try:
+            for k in range(40):
+                t = now + dt.timedelta(days=k); ms = FX.fixtures(lg, t)
+                if ms: break
+            if lg == CL: ms = [m for m in ms if m["t"] - ms[0]["t"] < dt.timedelta(days=3)]
+            mw = FX.matchweek(lg, ms); ids = {x for m in ms for x in (m["h"], m["a"])}
+            busy_ = {FX.nm(c["team"]) for e in MD.fetch_events(lg, now) if e["competitions"][0]["status"]["type"]["state"] == "in" for c in e["competitions"][0]["competitors"]} if lg != CL else set()
+            if mw and len(busy_ & ids) > len(ids) / 2: mw += 1          # today's round is still being played
+            hot = {L(FX.nm({"shortDisplayName": r["team"], "displayName": r["full"]})) for r in table(PL)} if lg == CL else set()
+            ms = [dict(m, h=L(m["h"]), a=L(m["a"])) for m in ms]
+            ok &= publish(f"first fixtures {lg} {d}", draw_fixtures(lg, ms, mw, hot), cap_fix(lg, ms, mw, hot), dry); gap()
+        except Exception as e: ok = False; print(f"[{lg}] ERROR: {type(e).__name__}: {str(e)[:200]}")
+    for lg in (CL, CH, PL):
+        try:
+            rows = table(lg); k = f"first table {lg} {d}"
+            if lg == CL:
+                hot = pl_ids(); ok &= publish(k, draw_table(lg, rows[:18], None, hot), cap_table(lg, rows, [], None, None, hot), dry, draw_table(lg, rows[18:], None, hot))
+            else:
+                ms = games(lg, now, d); m, club = main_game(lg, rows, ms); cap = cap_table(lg, rows, ms, m, club, ())
+                if playing[lg]: cap = cap.replace(f"📊 Updated {NAME[lg]} table", f"📊 {NAME[lg]} table so far, with more games still to finish today")
+                ok &= publish(k, draw_table(lg, rows, club), cap, dry)
+            gap()
+        except Exception as e: ok = False; print(f"[{lg}] ERROR: {type(e).__name__}: {str(e)[:200]}")
+    return ok
+
+
 def demo(now):
     """Pictures of everything with today's data, for looking only."""
     for lg in ORDER:
@@ -424,7 +455,7 @@ def demo(now):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("mode", choices=["tables", "night", "check", "fixtures", "fixtures10", "demo", "key"]); ap.add_argument("--only", default=",".join(ORDER)); ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--force", action="store_true")
+    ap = argparse.ArgumentParser(); ap.add_argument("mode", choices=["tables", "night", "check", "fixtures", "fixtures10", "demo", "key", "showcase"]); ap.add_argument("--only", default=",".join(ORDER)); ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--force", action="store_true")
     a = ap.parse_args(); only = [x for x in a.only.split(",") if x in ORDER]; now = dt.datetime.now(UTC)
     if a.mode == "demo": demo(now); ok = True
     elif a.mode == "key":
@@ -437,5 +468,5 @@ if __name__ == "__main__":
         try:
             with urllib.request.urlopen(f"{G}{PAGE}?" + urllib.parse.urlencode(dict(fields="name", access_token=t)), timeout=30) as r: print("key works for:", json.load(r)["name"])
         except Exception as e: ok = False; print("key does not work:", why(e) if t else "not set")
-    else: ok = {"tables": lambda: tables(now, only, a.dry_run), "night": lambda: night(only, a.dry_run), "check": lambda: check(only, a.dry_run), "fixtures": lambda: fixtures(only, a.dry_run, a.force), "fixtures10": lambda: fixtures(only, a.dry_run, wait=True)}[a.mode]()
+    else: ok = {"tables": lambda: tables(now, only, a.dry_run), "night": lambda: night(only, a.dry_run), "check": lambda: check(only, a.dry_run), "showcase": lambda: showcase(now, a.dry_run), "fixtures": lambda: fixtures(only, a.dry_run, a.force), "fixtures10": lambda: fixtures(only, a.dry_run, wait=True)}[a.mode]()
     sys.exit(0 if ok else 1)
