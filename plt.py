@@ -386,6 +386,24 @@ def check(only, dry):
     print("CHECK result:", "all good" if ok else "PROBLEM"); return ok
 
 
+def one_round(lg, now, ms):
+    """Only the games of the next round, and its number: a club that has already played (or is playing) in the round of the
+    first game has its next game in a LATER round, so that game is left out."""
+    if lg == CL or not ms: return ms, FX.matchweek(lg, ms) if ms else None
+    mp, recent = {}, set()
+    for r in table(lg):
+        for x in (r["team"], r["full"]): mp[FX.ALIAS.get(x, x)] = r["mp"]
+    for e in MD.fetch_events(lg, now):
+        c = e["competitions"][0]; st = c["status"]["type"]
+        if st["state"] == "in" or st.get("completed"):
+            for x in c["competitors"]:
+                n = FX.nm(x["team"]); recent.add(n)
+                if st["state"] == "in" and n in mp: mp[n] += 1
+    top = max(mp.get(ms[0]["h"], 0), mp.get(ms[0]["a"], 0)); later = {n for n in recent if mp.get(n, 0) > top}
+    ms = [m for m in ms if not later & {m["h"], m["a"]}]; v = [mp[n] + 1 for m in ms for n in (m["h"], m["a"]) if n in mp]
+    return ms, max(set(v), key=v.count) if v else None
+
+
 def fixtures(only, dry, force=False, wait=False):
     now = dt.datetime.now(UTC)
     if wait:
@@ -396,8 +414,8 @@ def fixtures(only, dry, force=False, wait=False):
         try:
             ms = FX.fixtures(lg, now)
             if not ms: print(f"[{lg}] no fixtures soon"); continue
-            tz = ZoneInfo(MD.LEAGUE_TZ[lg]); first = ms[0]["t"].astimezone(tz).date(); gap = (first - now.astimezone(tz).date()).days
-            mw = FX.matchweek(lg, ms); season = first.year if first.month >= 7 else first.year - 1
+            ms, mw = one_round(lg, now, ms); tz = ZoneInfo(MD.LEAGUE_TZ[lg]); first = ms[0]["t"].astimezone(tz).date(); gap = (first - now.astimezone(tz).date()).days
+            season = first.year if first.month >= 7 else first.year - 1
             k = f"fixtures {lg} {first:%G-W%V}" if lg == CL or not mw else f"fixtures {lg} {season}-mw{mw}"
             if not force and (gap > 1 or k in state() or (lg != CL and len(ms) < 6)): print(f"[{lg}] {k}: first game {first}, {len(ms)} games, not today"); continue
             hot = {FX.nm({"shortDisplayName": r["team"], "displayName": r["full"]}) for r in table(PL)} if lg == CL else set()
@@ -418,9 +436,7 @@ def showcase(now, dry):
                 t = now + dt.timedelta(days=k); ms = FX.fixtures(lg, t)
                 if ms: break
             if lg == CL: ms = [m for m in ms if m["t"] - ms[0]["t"] < dt.timedelta(days=3)]
-            mw = FX.matchweek(lg, ms); ids = {x for m in ms for x in (m["h"], m["a"])}
-            busy_ = {FX.nm(c["team"]) for e in MD.fetch_events(lg, now) if e["competitions"][0]["status"]["type"]["state"] == "in" for c in e["competitions"][0]["competitors"]} if lg != CL else set()
-            if mw and len(busy_ & ids) > len(ids) / 2: mw += 1          # today's round is still being played
+            ms, mw = one_round(lg, now, ms)
             hot = {L(FX.nm({"shortDisplayName": r["team"], "displayName": r["full"]})) for r in table(PL)} if lg == CL else set()
             ms = [dict(m, h=L(m["h"]), a=L(m["a"])) for m in ms]
             ok &= publish(f"first fixtures {lg} {d}", draw_fixtures(lg, ms, mw, hot), cap_fix(lg, ms, mw, hot), dry); gap()
