@@ -1,7 +1,7 @@
 """One match's full-time score + scorers + top-10 table on "Premier League Table - England" (Amisha, 26 Dec 2026): black and yellow.
 python plt_result.py --team Liverpool [--after 17] [--test]     --test: latest finished match, pictures only"""
 import argparse, datetime as dt, sys, time
-import standings_post as sp, result_post as L, result_card as RC, plt
+import standings_post as sp, result_post as L, result_card as RC, stadium_card as SC, plt
 
 
 def wait_final(L, lg, team, after, max_wait, test):
@@ -25,12 +25,6 @@ def wait_final(L, lg, team, after, max_wait, test):
     sys.exit("table never updated - nothing posted")
 
 
-RC.MARK = False
-RC.range = lambda *a: range(0) if a == (900,) else range(*a)   # no crowd speckle behind the score (Amisha)
-RC.PAL[("is", "eng.1")] = dict(top=(4, 4, 6), bot=(30, 30, 34), glow=(120, 124, 140), acc=(255, 236, 0), acc2=(255, 236, 0), panel=(8, 8, 10),
-                               row=(24, 24, 28), row2=(16, 16, 19), lead=(20, 120, 30), pts=(255, 236, 0), line=(150, 150, 156), head=(44, 44, 50))
-
-
 def caption(m, rows, others):
     n = lambda t: RC.nice("eng.1", t); h, a = n(m["home"]), n(m["away"]); by = {r["tid"]: r for r in rows}; hr, ar = by.get(m["hid"]), by.get(m["aid"])
     if m["hs"] == m["as_"]: top = f"🤝 {h} {m['hs']}-{m['as_']} {a}: the points are shared"
@@ -48,15 +42,14 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--team", required=True); ap.add_argument("--after", type=int, default=17)
     ap.add_argument("--max-wait", type=int, default=240); ap.add_argument("--test", action="store_true"); a = ap.parse_args(); lg = "eng.1"
     ev, rows = wait_final(L, lg, a.team, a.after, a.max_wait, a.test); m = L.match_info(lg, ev)
-    im = RC.render_card("is", lg, m, rows, sp.fetch_logo, max(r["mp"] for r in rows)).convert("RGBA"); d = RC.D(im)
-    f = RC.BC("ExtraBold", 30); d.text((1052, 34), "KINGS", f, plt.YEL, "rm"); d.text((1052 - d.tl("KINGS", f) - 5, 34), "TABLE", f, RC.WHITE, "rm")
+    im = SC.render(lg, m, rows, sp.fetch_logo, max(r["mp"] for r in rows), "plt")
     cap = caption(m, rows, L.other_results(lg, ev, m)); k = f"result {lg} {ev['id']}"
     if a.test: print("page key present:", bool(plt.key()))
     else:
         L.git("fetch", "-q", "origin", "main"); L.git("checkout", "-q", "origin/main", "--", plt.STATE)
         if k in plt.state(): print("already posted - nothing to do"); return
     for i in range(3):
-        if plt.publish(k, im.convert("RGB"), cap, a.test): return
+        if plt.publish(k, im, cap, a.test): return
         time.sleep(40)
     sys.exit("NOT POSTED on Premier League Table - England")
 

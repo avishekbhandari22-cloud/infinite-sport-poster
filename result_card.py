@@ -407,6 +407,9 @@ def table(im, dr, theme, lg, rows, fetch, pal, y0, hl):
 
 
 def render_card(theme, lg, m, rows, fetch=None, matchweek=None):
+    if theme == "is" and MARK:      # Infinite Sport: stadium-photo look (stadium_card.py); league pages keep the plain card
+        import stadium_card
+        return stadium_card.render(lg, m, rows, fetch, matchweek)
     pal = PAL[(theme, lg if theme == "is" else None)]
     im = background(theme, lg, pal)
     dr = D(im)
