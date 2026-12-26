@@ -289,7 +289,7 @@ def score_card(im, dr, theme, lg, m, fetch, pal):
     lx, rx = 200, 880
     for cx, key, nm, col in ((lx, "hlogo", m["home"], m["hcol"]), (rx, "alogo", m["away"], m["acol"])):
         lg_img = fetch(m.get(key), 500) if (fetch and m.get(key)) else None
-        if not paste_logo(im, lg_img, cx, cy - 20, 230 if theme == "is" else 190, shadow=True, glow=None):
+        if not paste_logo(im, lg_img, cx, cy - (26 if theme == "is" else 20), 204 if theme == "is" else 190, shadow=True, glow=None):  # clear of the name ribbon
             initials(dr, cx, cy - 20, nm, 170, col)
     # score
     sc = f"{m['hs']} - {m['as_']}"
