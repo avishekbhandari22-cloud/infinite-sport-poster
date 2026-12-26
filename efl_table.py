@@ -15,6 +15,32 @@ P.ALIAS.update(ALIAS)
 nm = lambda r: ALIAS.get(r.get("full") or r["team"], r["team"])
 LOGO = None  # league logo, set in main()
 
+DAY = os.environ.get("EFL_DATE") or ""   # e.g. 20261226 for the scheduled 4 am post
+
+
+def fresh_rows(load, tries=7):
+    """Scheduled post: wait until the table already includes the day's finished games, otherwise do not post."""
+    for i in range(tries):
+        rows, evs = load(); done = sum(bool(e["competitions"][0]["status"]["type"].get("completed")) for e in evs)
+        if not DAY or (done and sum(r["mp"] for r in rows) >= 24 * 22 + 2 * done): return rows, evs
+        print(f"table not updated yet ({done} finished, {sum(r['mp'] for r in rows)} games counted)")
+        if i < tries - 1: time.sleep(300)
+    sys.exit("table still not updated - not posting")
+
+
+def already(page, tok):
+    """True when a Championship post is on the page since 21:00 UTC on the day (so a backup run never posts twice)."""
+    if not DAY: return False
+    import urllib.parse, urllib.request, json
+    since = f"{DAY[:4]}-{DAY[4:6]}-{DAY[6:]}T21:00:00"
+    try:
+        q = urllib.parse.urlencode(dict(fields="message,created_time", limit=15, access_token=tok))
+        with urllib.request.urlopen(f"https://graph.facebook.com/v21.0/{page}/posts?{q}", timeout=30) as r: data = json.load(r)["data"]
+        return any("Championship" in (p.get("message") or "") and p["created_time"][:19] >= since for p in data)
+    except Exception as e:
+        print("could not check earlier posts:", type(e).__name__); return os.environ.get("BACKUP") == "true"
+
+
 
 def is_dark(px):
     """Dark or plain-blue crests (QPR, Millwall, Preston) get a white disc on the dark rows."""
@@ -70,13 +96,18 @@ def render_sp(rows, season, mw):
     im = f(LG, rows, sp.fetch_logo, season, mw).convert("RGBA"); disc(im, 958, 118, 92, SP.GOLD, SP.K); return im.convert("RGB")
 
 
-def today(now):
-    """Today's Championship games: (all, finished, not started)."""
-    evs = sp.http_json(sp.ESPN_SB.format(lg=LG, d=now.strftime("%Y%m%d"))).get("events", []); out = []
+def load():
+    d = DAY or dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d")
+    return sp.parse_standings(sp.http_json(sp.ESPN.format(lg=LG)))[0]["rows"], sp.http_json(sp.ESPN_SB.format(lg=LG, d=d)).get("events", [])
+
+
+def today(evs):
+    """The day's Championship games."""
+    out = []
     for ev in evs:
         c = ev["competitions"][0]; h = next(x for x in c["competitors"] if x["homeAway"] == "home"); a = next(x for x in c["competitors"] if x["homeAway"] == "away")
         n = lambda t: ALIAS.get(t["team"].get("displayName"), t["team"].get("shortDisplayName"))
-        out.append(dict(h=n(h), a=n(a), hs=h.get("score"), as_=a.get("score"), st=c["status"]["type"]["state"], t=ev["date"][11:16]))
+        out.append(dict(h=n(h), a=n(a), hs=h.get("score"), as_=a.get("score"), st="post" if c["status"]["type"].get("completed") else "pre", t=ev["date"][11:16]))
     return out
 
 
@@ -107,9 +138,9 @@ def caption(page, r, ms):
 def main():
     global LOGO
     ap = argparse.ArgumentParser(); ap.add_argument("--page", required=True, choices=["is", "sp"]); ap.add_argument("--dry-run", action="store_true"); a = ap.parse_args()
-    now = dt.datetime.now(dt.timezone.utc); rows = sp.parse_standings(sp.http_json(sp.ESPN.format(lg=LG)))[0]["rows"]
+    rows, evs = fresh_rows(load)
     if len(rows) != 24: sys.exit(f"expected 24 clubs, got {len(rows)} - not posting")
-    LOGO = sp.fetch_logo(S.LEAGUE_LOGO.format(id=24), 500); ms = today(now); mw = max(r["mp"] for r in rows)
+    LOGO = sp.fetch_logo(S.LEAGUE_LOGO.format(id=24), 500); ms = today(evs); mw = max(r["mp"] for r in rows)
     for r in rows: print(r["pos"], r["full"], r["mp"], r["gd"], r["pts"])
     print([(m["h"], m["a"], m["st"], m["t"]) for m in ms])
     f = render_is if a.page == "is" else render_sp
@@ -121,6 +152,7 @@ def main():
     if a.page == "is": page, tok = os.environ["FB_PAGE_ID"], os.environ["FB_PAGE_TOKEN"]
     else:
         import sp_fixtures; page, tok = sp_fixtures.page_key()
+    if already(page, tok): print(f"[{a.page}] already posted - skipped"); return
     try: res = sp.fb_post_photo(page, tok, p1, cap)
     except Exception as e: sys.exit(f"[{a.page}] ERROR posting: {e} {e.read().decode()[:400] if hasattr(e, 'read') else ''}")
     pid = res.get("post_id") or res["id"]; print(f"[{a.page}] posted {pid}"); time.sleep(5)
