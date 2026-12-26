@@ -1,0 +1,128 @@
+"""EFL Championship table for Infinite Sport and Sports Premier (Amisha, 26 Dec 2026). Run by hand from efl.yml.
+Places 1-12 are the post, 13-24 a pinned picture comment. Does not change the regular scripts: the Championship
+settings are added to poster.py / sp_poster.py only while this runs.
+  python efl_table.py --page is|sp [--dry-run]"""
+import argparse, datetime as dt, inspect, os, sys, time
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+import standings_post as sp, stadium as S, poster as P, sp_poster as SP, cups
+
+LG = "eng.2"; HALF = 12
+ALIAS = {"Wolverhampton Wanderers": "Wolves", "West Bromwich Albion": "West Brom", "Queens Park Rangers": "QPR", "Sheffield United": "Sheffield Utd",
+         "West Ham United": "West Ham", "Preston North End": "Preston", "Bolton Wanderers": "Bolton", "Blackburn Rovers": "Blackburn",
+         "Charlton Athletic": "Charlton", "Birmingham City": "Birmingham", "Norwich City": "Norwich", "Swansea City": "Swansea", "Cardiff City": "Cardiff",
+         "Derby County": "Derby", "Lincoln City": "Lincoln", "Stoke City": "Stoke"}
+P.ALIAS.update(ALIAS)
+nm = lambda r: ALIAS.get(r.get("full") or r["team"], r["team"])
+LOGO = None  # league logo, set in main()
+
+
+def patched(mod, name, *subs):
+    """The page's own table renderer, but numbering rows by their real place (needed for places 13-24)."""
+    key = "_efl_" + name
+    if key in mod.__dict__: return mod.__dict__[key]
+    src = inspect.getsource(getattr(mod, name)).replace(f"def {name}(", f"def {key}(", 1)
+    for a, b in subs:
+        if a not in src: raise RuntimeError(f"{name}: '{a[:40]}' not found")
+        src = src.replace(a, b)
+    exec(compile(src, name, "exec"), mod.__dict__); return mod.__dict__[key]
+
+
+def disc(im, cx, cy, r, ring, k=1):
+    """White disc with the league logo."""
+    x = lambda v: int(round(v * k)); d = ImageDraw.Draw(im)
+    d.ellipse([x(cx - r), x(cy - r), x(cx + r), x(cy + r)], fill=(255, 255, 255), outline=ring, width=x(5))
+    if LOGO is not None:
+        e = S.trim(LOGO); f = x(r * 1.36) / max(e.size); e = e.resize((int(e.width * f), int(e.height * f)), Image.LANCZOS)
+        im.alpha_composite(e, (int(x(cx) - e.width / 2), int(x(cy) - e.height / 2)))
+
+
+def beams(size, top, bot, col):
+    w, h = size; im = Image.new("RGB", size); d = ImageDraw.Draw(im)
+    for y in range(h): d.line([(0, y), (w, y)], fill=S.grad(top, bot, min(1, y / h * 1.2)))
+    l = Image.new("RGB", size); ld = ImageDraw.Draw(l)
+    for x0, w0 in ((.02, .10), (.30, .05), (.70, .06), (.90, .10)):
+        ld.polygon([(w * x0, 0), (w * (x0 + w0), 0), (w * (x0 + w0 * 2.2 + .12), h * .42), (w * (x0 + .10), h * .42)], fill=col)
+    return ImageChops.add(im, l.filter(ImageFilter.GaussianBlur(w // 40)))
+
+
+def render_is(rows, season, mw):
+    P.CFG[LG] = dict(title=["CHAMPIONSHIP"], style="it", sw=300, sep=246, tx=278, ty=[98], sy=192, tag="THE ROAD TO THE PREMIER LEAGUE", name="EFL CHAMPIONSHIP",
+                     panel=(256, 246, 1054, 1262), cols=(306, 392, 452, 790, 893, 995), acc=(30, 150, 255), hi=(8, 72, 196), c1=(3, 10, 40), c2=(6, 40, 110), ray=(16, 70, 150))
+    def bg(lg, cfg):
+        im = beams((P.W, P.H), cfg["c1"], cfg["c2"], cfg["ray"]).convert("RGBA"); return im
+    P.background = bg
+    f = patched(P, "render_poster", ("str(i + 1)", 'str(r["pos"])'), ("ry0 + RH", "ry0 + OFF"), ("nsz = max(26", 'OFF = RH if rows[0]["pos"] == 1 else 0\n    nsz = max(26'),
+                ("im.alpha_composite(hl); pts_band()", '(im.alpha_composite(hl) if r["pos"] == 1 else None); pts_band()'))
+    im = f(LG, rows, sp.fetch_logo, season, mw).convert("RGBA"); disc(im, 130, 136, 98, (30, 150, 255), P.K); return im.convert("RGB")
+
+
+def render_sp(rows, season, mw):
+    SP.SPCFG[LG] = dict(title=["CHAMPIONSHIP"], style="it", name="EFL CHAMPIONSHIP", sw=130, tw=220, cut=0, tb=0)
+    SP._bg = lambda lg, cut, tb: beams((SP.s(SP.W), SP.s(SP.H)), (18, 18, 36), (112, 66, 8), (84, 62, 16)).convert("RGBA")
+    f = patched(SP, "render_sp", ("top = i == 0", 'top = r["pos"] == 1'), ("str(i + 1)", 'str(r["pos"])'), ("min(38, int(RH * 0.74))", "min(44, int(RH * 0.74))"))
+    im = f(LG, rows, sp.fetch_logo, season, mw).convert("RGBA"); disc(im, 958, 118, 92, SP.GOLD, SP.K); return im.convert("RGB")
+
+
+def today(now):
+    """Today's Championship games: (all, finished, not started)."""
+    evs = sp.http_json(sp.ESPN_SB.format(lg=LG, d=now.strftime("%Y%m%d"))).get("events", []); out = []
+    for ev in evs:
+        c = ev["competitions"][0]; h = next(x for x in c["competitors"] if x["homeAway"] == "home"); a = next(x for x in c["competitors"] if x["homeAway"] == "away")
+        n = lambda t: ALIAS.get(t["team"].get("displayName"), t["team"].get("shortDisplayName"))
+        out.append(dict(h=n(h), a=n(a), hs=h.get("score"), as_=a.get("score"), st=c["status"]["type"]["state"], t=ev["date"][11:16]))
+    return out
+
+
+def when_line(ms):
+    done = [m for m in ms if m["st"] == "post"]
+    if not ms: return ""
+    if not done: return f"This is the table before today's {len(ms)} Boxing Day games."
+    if len(done) == len(ms): return f"Updated after all {len(ms)} Boxing Day games."
+    return f"Updated after {len(done)} of today's {len(ms)} Boxing Day games."
+
+
+def lead_line(r):
+    g = r[0]["pts"] - r[1]["pts"]
+    return f"{nm(r[0])} lead by {g} point{'s' if g != 1 else ''}." if g else f"{nm(r[0])} and {nm(r[1])} are level on {r[0]['pts']} points."
+
+
+def caption(page, r, ms):
+    done = [m for m in ms if m["st"] == "post"]; res = "\n".join(f"⚽ {m['h']} {m['hs']}-{m['as_']} {m['a']}" for m in done[:5])
+    po = ", ".join(nm(x) for x in r[2:8]); rel = ", ".join(nm(x) for x in r[21:24])
+    if page == "is":
+        return ((f"{res}\n\n" if res else "") + f"🏆 EFL Championship table\n\n{nm(r[0])} are top on {r[0]['pts']} points, with {nm(r[1])} second on {r[1]['pts']}.\n{when_line(ms)}\n\n"
+                f"⬆️ Automatic promotion places: {nm(r[0])}, {nm(r[1])}\n🔵 Play-off places (3rd to 8th this season): {po}\n🔻 Bottom three: {rel}\n\n"
+                "Places 13–24 are in the comments 👇\nWho is going up to the Premier League?\n\n#EFL #Championship #InfiniteSport")
+    return ((f"{res}\n\n" if res else "") + "🏆 The race to the Premier League: Championship table\n\n" + "\n".join(f"{m} {nm(x)} – {x['pts']} pts" for m, x in zip("🥇🥈🥉", r[:3])) +
+            f"\n\n{lead_line(r)} {when_line(ms)}\n\nThe rest of the table is in the comments. Where does your club finish? 👇\n\n#SportsPremier #EFLChampionship #Football")
+
+
+def main():
+    global LOGO
+    ap = argparse.ArgumentParser(); ap.add_argument("--page", required=True, choices=["is", "sp"]); ap.add_argument("--dry-run", action="store_true"); a = ap.parse_args()
+    now = dt.datetime.now(dt.timezone.utc); rows = sp.parse_standings(sp.http_json(sp.ESPN.format(lg=LG)))[0]["rows"]
+    if len(rows) != 24: sys.exit(f"expected 24 clubs, got {len(rows)} - not posting")
+    LOGO = sp.fetch_logo(S.LEAGUE_LOGO.format(id=24), 500); ms = today(now); mw = max(r["mp"] for r in rows)
+    for r in rows: print(r["pos"], r["full"], r["mp"], r["gd"], r["pts"])
+    print([(m["h"], m["a"], m["st"], m["t"]) for m in ms])
+    f = render_is if a.page == "is" else render_sp
+    main_, rest = f(rows[:HALF], "", mw), f(rows[HALF:], "", mw); cap = caption(a.page, rows, ms); print(cap)
+    os.makedirs("out", exist_ok=True); p1, p2 = sp.to_png(main_), sp.to_png(rest)
+    for n, b in (("main", p1), ("rest", p2)): open(f"out/efl_{a.page}_{n}.png", "wb").write(b)
+    open(f"out/efl_{a.page}.txt", "w", encoding="utf-8").write(cap)
+    if a.dry_run: return
+    if a.page == "is": page, tok = os.environ["FB_PAGE_ID"], os.environ["FB_PAGE_TOKEN"]
+    else:
+        import sp_fixtures; page, tok = sp_fixtures.page_key()
+    try: res = sp.fb_post_photo(page, tok, p1, cap)
+    except Exception as e: sys.exit(f"[{a.page}] ERROR posting: {e} {e.read().decode()[:400] if hasattr(e, 'read') else ''}")
+    pid = res.get("post_id") or res["id"]; print(f"[{a.page}] posted {pid}"); time.sleep(5)
+    try:
+        c = cups.fb_photo_comment(pid, tok, p2, "Places 13-24 👇"); print(f"[{a.page}] comment posted")
+        cups.fb_pin_comment(c["id"], tok); print(f"[{a.page}] comment pinned")
+    except Exception as e: print(f"[{a.page}] comment problem: {e}")
+    try: sp.fb_like(pid, tok); print(f"[{a.page}] liked")
+    except Exception as e: print(f"[{a.page}] like failed: {e}")
+
+
+if __name__ == "__main__": main()
