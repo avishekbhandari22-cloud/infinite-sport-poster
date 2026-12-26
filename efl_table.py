@@ -10,16 +10,23 @@ LG = "eng.2"; HALF = 12
 ALIAS = {"Wolverhampton Wanderers": "Wolves", "West Bromwich Albion": "West Brom", "Queens Park Rangers": "QPR", "Sheffield United": "Sheffield Utd",
          "West Ham United": "West Ham", "Preston North End": "Preston", "Bolton Wanderers": "Bolton", "Blackburn Rovers": "Blackburn",
          "Charlton Athletic": "Charlton", "Birmingham City": "Birmingham", "Norwich City": "Norwich", "Swansea City": "Swansea", "Cardiff City": "Cardiff",
-         "Derby County": "Derby", "Lincoln City": "Lincoln", "Stoke City": "Stoke"}
+         "Derby County": "Derby", "Lincoln City": "Lincoln", "Stoke City": "Stoke", "Middlesbrough": "Middlesbrough"}
 P.ALIAS.update(ALIAS)
 nm = lambda r: ALIAS.get(r.get("full") or r["team"], r["team"])
 LOGO = None  # league logo, set in main()
+
+
+def is_dark(px):
+    """Dark or plain-blue crests (QPR, Millwall, Preston) get a white disc on the dark rows."""
+    r, g, b = (sum(p[i] for p in px) / len(px) for i in range(3)); l = .3 * r + .59 * g + .11 * b
+    return l < 70 or (l < 115 and b > r + 30)
 
 
 def patched(mod, name, *subs):
     """The page's own table renderer, but numbering rows by their real place (needed for places 13-24)."""
     key = "_efl_" + name
     if key in mod.__dict__: return mod.__dict__[key]
+    mod._efl_dark = is_dark
     src = inspect.getsource(getattr(mod, name)).replace(f"def {name}(", f"def {key}(", 1)
     for a, b in subs:
         if a not in src: raise RuntimeError(f"{name}: '{a[:40]}' not found")
@@ -51,7 +58,7 @@ def render_is(rows, season, mw):
     def bg(lg, cfg):
         im = beams((P.W, P.H), cfg["c1"], cfg["c2"], cfg["ray"]).convert("RGBA"); return im
     P.background = bg
-    f = patched(P, "render_poster", ("str(i + 1)", 'str(r["pos"])'), ("ry0 + RH", "ry0 + OFF"), ("nsz = max(26", 'OFF = RH if rows[0]["pos"] == 1 else 0\n    nsz = max(26'),
+    f = patched(P, "render_poster", ("if px and sum(0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2] for p in px) / len(px) < 70:", "if px and _efl_dark(px):"), ("lr = RH * 0.40", "lr = RH * 0.37"), ("str(i + 1)", 'str(r["pos"])'), ("ry0 + RH", "ry0 + OFF"), ("nsz = max(26", 'OFF = RH if rows[0]["pos"] == 1 else 0\n    nsz = max(26'),
                 ("im.alpha_composite(hl); pts_band()", '(im.alpha_composite(hl) if r["pos"] == 1 else None); pts_band()'))
     im = f(LG, rows, sp.fetch_logo, season, mw).convert("RGBA"); disc(im, 130, 136, 98, (30, 150, 255), P.K); return im.convert("RGB")
 
@@ -59,7 +66,7 @@ def render_is(rows, season, mw):
 def render_sp(rows, season, mw):
     SP.SPCFG[LG] = dict(title=["CHAMPIONSHIP"], style="it", name="EFL CHAMPIONSHIP", sw=130, tw=220, cut=0, tb=0)
     SP._bg = lambda lg, cut, tb: beams((SP.s(SP.W), SP.s(SP.H)), (18, 18, 36), (112, 66, 8), (84, 62, 16)).convert("RGBA")
-    f = patched(SP, "render_sp", ("top = i == 0", 'top = r["pos"] == 1'), ("str(i + 1)", 'str(r["pos"])'), ("min(38, int(RH * 0.74))", "min(44, int(RH * 0.74))"))
+    f = patched(SP, "render_sp", ("if px and sum(0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2] for p in px) / len(px) < 70:", "if px and _efl_dark(px):"), ("lr = RH * 0.42", "lr = RH * 0.36"), ("top = i == 0", 'top = r["pos"] == 1'), ("str(i + 1)", 'str(r["pos"])'), ("min(38, int(RH * 0.74))", "min(44, int(RH * 0.74))"))
     im = f(LG, rows, sp.fetch_logo, season, mw).convert("RGBA"); disc(im, 958, 118, 92, SP.GOLD, SP.K); return im.convert("RGB")
 
 
