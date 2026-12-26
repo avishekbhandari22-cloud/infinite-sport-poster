@@ -21,7 +21,7 @@ YEL, WHITE, GREEN, BLUE, RED = (255, 236, 0), (255, 255, 255), (20, 140, 30), (2
 ALIAS = {"Boro": "Middlesbrough", "Man City": "Manchester City", "Man United": "Manchester United", "Man Utd": "Manchester United", "Spurs": "Tottenham",
          "Nottm Forest": "Nottingham Forest", "Nott'm Forest": "Nottingham Forest", "C Palace": "Crystal Palace", "Sheff Utd": "Sheffield United", "Wolverhampton Wanderers": "Wolves",
          "West Bromwich Albion": "West Brom", "Queens Park Rangers": "QPR", "Tottenham Hotspur": "Tottenham", "AFC Bournemouth": "Bournemouth", "Brighton & Hove Albion": "Brighton",
-         "Newcastle United": "Newcastle", "Leeds United": "Leeds", "West Ham United": "West Ham", "Preston North End": "Preston"}
+         "Newcastle United": "Newcastle", "Leeds United": "Leeds", "West Ham United": "West Ham", "Preston North End": "Preston", "Norwich City": "Norwich", "Lincoln City": "Lincoln", "Swansea City": "Swansea", "Stoke City": "Stoke", "Cardiff City": "Cardiff", "Derby County": "Derby"}
 DROP = (" City", " Town", " United", " County", " Athletic", " Wanderers", " Rovers")
 KEEP = {"Manchester City", "Manchester United", "Bristol City", "Sheffield United", "Lincoln City", "Hull City", "Coventry City", "Ipswich Town"}
 BIG = {"Liverpool": 10, "Manchester City": 10, "Arsenal": 10, "Manchester United": 9, "Chelsea": 8, "Tottenham": 7, "Newcastle": 6, "Aston Villa": 6}
@@ -111,6 +111,15 @@ def side(im, club, rows, x0):
     """Right side: the featured club's player photo, else its big crest in club colours."""
     if not club: return
     fs = photos(club["name"]); w, h = s(W - x0), s(H)
+    ready = [f for f in fs if f.lower().endswith(".webp")]
+    if ready:   # prepared cut-out (960x2700, face always in the same place) on a soft glow in the club's colour
+        p = Image.open(random.choice(ready)).convert("RGBA")
+        try: c = tuple(int(club["col"][i:i + 2], 16) for i in (0, 2, 4))
+        except Exception: c = (90, 90, 100)
+        if max(c) < 60 or min(c) > 200: c = (110, 114, 130)
+        g = Image.new("RGB", (120, 338)); ImageDraw.Draw(g).ellipse([-4, 20, 124, 300], fill=tuple(int(v * .62) for v in c)); g = g.filter(ImageFilter.GaussianBlur(26)).resize((960, 2700), Image.BICUBIC)
+        f = Image.new("L", (960, 1)); f.putdata([int(255 * min(1, max(0, (i - 20) / 200))) for i in range(960)]); f = f.resize((960, 2700))
+        lay = g.convert("RGBA"); lay.alpha_composite(p); im.paste(lay, (s(600), 0), f); return
     if fs:
         p = ImageOps.exif_transpose(Image.open(random.choice(fs))); cut = p.mode in ("RGBA", "LA") and p.convert("RGBA").getchannel("A").getextrema()[0] < 20
         p = p.convert("RGBA")
@@ -144,7 +153,7 @@ def zone(lg, p):
 
 def draw_table(lg, rows, club, hot=()):
     """Amisha's format: black, white rows with thin lines, yellow points, photo on the right."""
-    im = Image.new("RGBA", (s(W), s(H)), (0, 0, 0, 255)); wide = lg == CL; X1 = 1056 if wide else 690
+    im = Image.new("RGBA", (s(W), s(H)), (0, 0, 0, 255)); wide = lg != PL; X1 = 1056 if wide else 690          # players only on the Premier League table (Amisha)
     if not wide: side(im, club, rows, 640)
     emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); t = NAME[lg].upper(); d.text((s(196), s(92)), t, font=fit(d, t, BC, 104, X1 - 200 if not wide else 830), fill=WHITE, anchor="lm")
     y = 184; hh = 52; n = len(rows); leg = lg != PL; rh = (1300 - (26 if leg else 0) - y - hh) / n
