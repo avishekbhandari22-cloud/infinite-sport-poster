@@ -43,7 +43,8 @@ jobs:
             "11 3 * * *") MODE=fixtures10 ;;
             "33 4 * * *") MODE=fixtures ;;
           esac
-          python plt.py "$MODE" --only "$ONLY" $DRY
+          EXTRA=""; if [ "$MODE" = "tables-again" ]; then MODE=tables; EXTRA="--force"; fi
+          python plt.py "$MODE" --only "$ONLY" $DRY $EXTRA
       - name: Keep the pictures
         if: ${{ always() }}
         run: |
