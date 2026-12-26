@@ -325,7 +325,7 @@ def publish(k, im, cap, dry, rest=None):
     if dry: return True
     t = key()
     if not t: print(f"[{k}] NOT POSTED: FB_PAGE_TOKEN_PLT is not set"); return False
-    old = on_page(t, cap)
+    old = None if k.endswith(" again") else on_page(t, cap)
     if old: print(f"[{k}] already on the page - not posted again"); save(k, dict(id=old, at=dt.datetime.now(UTC).isoformat()[:19])); return True
     try:
         body, ct = sp.multipart({"message": cap, "access_token": t, "published": "true"}, {"source": ("table.jpg", jpg(im), "image/jpeg")})
@@ -345,7 +345,7 @@ def make_table(lg, day, now, dry, k):
     if lg == CL:
         hot = pl_ids(); return publish(k, draw_table(lg, rows[:18], None, hot), cap_table(lg, rows, ms, None, None, hot), dry, draw_table(lg, rows[18:], None, hot))
     m, club = main_game(lg, rows, ms); print("featured:", club and club["name"], "photos:", len(photos(club["name"])) if club else 0)
-    return publish(k, draw_table(lg, rows, club, res=ms if lg == CH else None), cap_table(lg, rows, ms, m, club, ()), dry)
+    return publish(k, draw_table(lg, rows, club, res=None), cap_table(lg, rows, ms, m, club, ()), dry)
 
 
 def upcoming(lg, now):
@@ -360,14 +360,14 @@ def due(lg, now):
     return days[-1] if days else None
 
 
-def tables(now, only, dry, early=False):
+def tables(now, only, dry, early=False, again=False):
     """early=True: before 4:15 am Nepal only the Premier League goes out."""
     ok = True
     for lg in only:
         if early and lg != PL: continue
         try:
-            day = due(lg, now)
-            if day: ok &= make_table(lg, day, now, dry, f"table {lg} {day}")
+            day = due(lg, now) or (now.astimezone(ZoneInfo(MD.LEAGUE_TZ[lg])).date().isoformat() if again else None)
+            if day: ok &= make_table(lg, day, now, dry, f"table {lg} {day}" + (" again" if again else ""))
         except Exception as e: ok = False; print(f"[{lg}] ERROR: {type(e).__name__}: {str(e)[:200]}")
     return ok
 
@@ -510,5 +510,5 @@ if __name__ == "__main__":
         try:
             with urllib.request.urlopen(f"{G}{PAGE}?" + urllib.parse.urlencode(dict(fields="name", access_token=t)), timeout=30) as r: print("key works for:", json.load(r)["name"])
         except Exception as e: ok = False; print("key does not work:", why(e) if t else "not set")
-    else: ok = {"tables": lambda: tables(now, only, a.dry_run), "night": lambda: night(only, a.dry_run), "check": lambda: check(only, a.dry_run), "showcase": lambda: showcase(now, a.dry_run), "fixtures": lambda: fixtures(only, a.dry_run, a.force), "fixtures10": lambda: fixtures(only, a.dry_run, wait=True)}[a.mode]()
+    else: ok = {"tables": lambda: tables(now, only, a.dry_run, again=a.force), "night": lambda: night(only, a.dry_run), "check": lambda: check(only, a.dry_run), "showcase": lambda: showcase(now, a.dry_run), "fixtures": lambda: fixtures(only, a.dry_run, a.force), "fixtures10": lambda: fixtures(only, a.dry_run, wait=True)}[a.mode]()
     sys.exit(0 if ok else 1)

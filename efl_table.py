@@ -1,8 +1,8 @@
 """EFL Championship table for Infinite Sport and Sports Premier (Amisha, 26 Dec 2026). Run by hand from efl.yml.
-Places 1-12 are the post, 13-24 a pinned picture comment. Does not change the regular scripts: the Championship
+All 24 clubs in one picture, the day's results in the caption (Amisha, 26 Dec). Does not change the regular scripts: the Championship
 settings are added to poster.py / sp_poster.py only while this runs.
   python efl_table.py --page is|sp [--dry-run]"""
-import argparse, datetime as dt, inspect, os, sys, time
+import argparse, datetime as dt, inspect, os, re, sys, time
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 import standings_post as sp, stadium as S, poster as P, sp_poster as SP, cups
 
@@ -101,13 +101,23 @@ def load():
     return sp.parse_standings(sp.http_json(sp.ESPN.format(lg=LG)))[0]["rows"], sp.http_json(sp.ESPN_SB.format(lg=LG, d=d)).get("events", [])
 
 
+def scorers(c, tid):
+    """Goalscorers of one club, e.g. "Hardie 79', Smith 12', 40' pen"."""
+    out = {}
+    for d in c.get("details") or []:
+        if not d.get("scoringPlay") or d.get("shootout") or str((d.get("team") or {}).get("id")) != tid: continue
+        p = (d.get("athletesInvolved") or [{}])[0]; n = p.get("shortName") or p.get("displayName") or ""; n = re.sub(r"^[A-Z]\. ", "", n)
+        if n: out.setdefault(n, []).append((d.get("clock") or {}).get("displayValue", "") + (" og" if d.get("ownGoal") else " pen" if d.get("penaltyKick") else ""))
+    return ", ".join(f"{n} {', '.join(t)}" for n, t in out.items())
+
+
 def today(evs):
     """The day's Championship games."""
     out = []
     for ev in evs:
         c = ev["competitions"][0]; h = next(x for x in c["competitors"] if x["homeAway"] == "home"); a = next(x for x in c["competitors"] if x["homeAway"] == "away")
         n = lambda t: ALIAS.get(t["team"].get("displayName"), t["team"].get("shortDisplayName"))
-        out.append(dict(h=n(h), a=n(a), hs=h.get("score"), as_=a.get("score"), st="post" if c["status"]["type"].get("completed") else "pre", t=ev["date"][11:16]))
+        out.append(dict(h=n(h), a=n(a), hs=h.get("score"), as_=a.get("score"), st="post" if c["status"]["type"].get("completed") else "pre", t=ev["date"][11:16], g="; ".join(x for x in (scorers(c, str(h["team"]["id"])), scorers(c, str(a["team"]["id"]))) if x)))
     return out
 
 
@@ -125,14 +135,16 @@ def lead_line(r):
 
 
 def caption(page, r, ms):
-    done = [m for m in ms if m["st"] == "post"]; res = "\n".join(f"⚽ {m['h']} {m['hs']}-{m['as_']} {m['a']}" for m in done[:5])
+    done = [m for m in ms if m["st"] == "post"]; gl = lambda m, l, r: f"{l}{m['g']}{r}" if m["g"] else ""
     po = ", ".join(nm(x) for x in r[2:8]); rel = ", ".join(nm(x) for x in r[21:24])
     if page == "is":
-        return ((f"{res}\n\n" if res else "") + f"🏆 EFL Championship table\n\n{nm(r[0])} are top on {r[0]['pts']} points, with {nm(r[1])} second on {r[1]['pts']}.\n{when_line(ms)}\n\n"
+        res = "\n".join(f"⚽ {m['h']} {m['hs']}-{m['as_']} {m['a']}{gl(m, ' (', ')')}" for m in done)
+        return (f"🏆 EFL Championship table\n\n{nm(r[0])} are top on {r[0]['pts']} points, with {nm(r[1])} second on {r[1]['pts']}.\n{when_line(ms)}\n\n"
                 f"⬆️ Automatic promotion places: {nm(r[0])}, {nm(r[1])}\n🔵 Play-off places (3rd to 8th this season): {po}\n🔻 Bottom three: {rel}\n\n"
-                "Places 13–24 are in the comments 👇\nWho is going up to the Premier League?\n\n#EFL #Championship #InfiniteSport")
-    return ((f"{res}\n\n" if res else "") + "🏆 The race to the Premier League: Championship table\n\n" + "\n".join(f"{m} {nm(x)} – {x['pts']} pts" for m, x in zip("🥇🥈🥉", r[:3])) +
-            f"\n\n{lead_line(r)} {when_line(ms)}\n\nThe rest of the table is in the comments. Where does your club finish? 👇\n\n#SportsPremier #EFLChampionship #Football")
+                + (f"Today's results:\n{res}\n\n" if res else "") + "Who is going up to the Premier League?\n\n#EFL #Championship #InfiniteSport")
+    res = "\n".join(f"▪️ {m['h']} {m['hs']}–{m['as_']} {m['a']}{gl(m, ' | ', '')}" for m in done)
+    return ("🏆 The race to the Premier League: Championship table\n\n" + "\n".join(f"{m} {nm(x)} – {x['pts']} pts" for m, x in zip("🥇🥈🥉", r[:3])) +
+            f"\n\n{lead_line(r)} {when_line(ms)}\n\n" + (f"📋 Full-time scores\n{res}\n\n" if res else "") + "Where does your club finish? 👇\n\n#SportsPremier #EFLChampionship #Football")
 
 
 def main():
@@ -144,9 +156,10 @@ def main():
     for r in rows: print(r["pos"], r["full"], r["mp"], r["gd"], r["pts"])
     print([(m["h"], m["a"], m["st"], m["t"]) for m in ms])
     f = render_is if a.page == "is" else render_sp
-    main_, rest = f(rows[:HALF], "", mw), f(rows[HALF:], "", mw); cap = caption(a.page, rows, ms); print(cap)
-    os.makedirs("out", exist_ok=True); p1, p2 = sp.to_png(main_), sp.to_png(rest)
-    for n, b in (("main", p1), ("rest", p2)): open(f"out/efl_{a.page}_{n}.png", "wb").write(b)
+    if not DAY and [m for m in ms if m["st"] == "post"] and sum(r["mp"] for r in rows) < 24 * 22 + 2 * len([m for m in ms if m["st"] == "post"]): sys.exit("table not updated yet")
+    main_ = f(rows, "", mw); cap = caption(a.page, rows, ms); print(cap)
+    os.makedirs("out", exist_ok=True); p1 = sp.to_png(main_)
+    open(f"out/efl_{a.page}_main.png", "wb").write(p1)
     open(f"out/efl_{a.page}.txt", "w", encoding="utf-8").write(cap)
     if a.dry_run: return
     if a.page == "is": page, tok = os.environ["FB_PAGE_ID"], os.environ["FB_PAGE_TOKEN"]
@@ -156,10 +169,6 @@ def main():
     try: res = sp.fb_post_photo(page, tok, p1, cap)
     except Exception as e: sys.exit(f"[{a.page}] ERROR posting: {e} {e.read().decode()[:400] if hasattr(e, 'read') else ''}")
     pid = res.get("post_id") or res["id"]; print(f"[{a.page}] posted {pid}"); time.sleep(5)
-    try:
-        c = cups.fb_photo_comment(pid, tok, p2, "Places 13-24 👇"); print(f"[{a.page}] comment posted")
-        cups.fb_pin_comment(c["id"], tok); print(f"[{a.page}] comment pinned")
-    except Exception as e: print(f"[{a.page}] comment problem: {e}")
     try: sp.fb_like(pid, tok); print(f"[{a.page}] liked")
     except Exception as e: print(f"[{a.page}] like failed: {e}")
 
