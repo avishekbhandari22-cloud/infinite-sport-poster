@@ -1,5 +1,9 @@
 name: EFL Championship table
+# One scheduled post: 4:00 am Nepal on 27 Dec 2026 (22:15 UTC on 26 Dec). Started early because GitHub can be late, then waits.
 on:
+  schedule:
+    - cron: "7 21 26 12 *"
+    - cron: "41 21 26 12 *"      # backup, skips pages that already have the post
   workflow_dispatch:
     inputs:
       pages: { description: "is, sp or both separated by a space", default: "is sp" }
@@ -12,8 +16,16 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 170
+    env:
+      EFL_DATE: ${{ github.event_name == 'schedule' && '20261226' || '' }}
+      BACKUP: ${{ github.event.schedule == '41 21 26 12 *' }}
     steps:
+      - name: Wait for 4:00 am Nepal time
+        if: ${{ github.event_name == 'schedule' }}
+        run: |
+          [ "$(date -u +%Y)" = "2026" ] || { echo "one-off, only for 2026"; exit 1; }
+          S=$(( $(date -u -d "2026-12-26 22:15:00" +%s) - $(date -u +%s) )); echo "waiting $S s"; if [ $S -gt 0 ]; then sleep $S; fi
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
@@ -24,16 +36,16 @@ jobs:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
           FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
-          PAGES: ${{ inputs.pages }}
-          DRY: ${{ inputs.dry_run }}
+          PAGES: ${{ inputs.pages || 'is sp' }}
+          DRY: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
         run: |
           RC=0
           for p in $PAGES; do
             if [ "$DRY" = "false" ]; then python efl_table.py --page "$p" || RC=1; else python efl_table.py --page "$p" --dry-run || RC=1; fi
           done
           exit $RC
-      - name: Publish preview (dry run only)
-        if: ${{ inputs.dry_run != 'false' }}
+      - name: Keep a copy of the pictures
+        if: ${{ always() }}
         run: |
           mkdir -p /tmp/p && cp out/efl_* /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-efl
           git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
