@@ -196,17 +196,17 @@ def draw_fixtures(lg, ms, mw, hot=()):
         k = m["t"].astimezone(tz).date()
         if not days or days[-1][0] != k: days.append((k, []))
         days[-1][1].append(m)
-    y, dh = 206, 42; rh = min(118, (1298 - y - (dh + 6) * len(days)) / len(ms)); z = min(44, rh * .56)
+    y, dh = 206, 42; rh = min(196, (1298 - y - (dh + 6) * len(days)) / len(ms)); z = min(56, rh * .56)
     for k, lst in days:
         d.rectangle([s(16), s(y), s(1064), s(y + dh)], fill=YEL); d.text((s(540), s(y + dh / 2)), f"{k:%A} {k.day} {k:%B}".upper(), font=BC(32), fill=(0, 0, 0), anchor="mm"); y += dh + 2
         for m in lst:
-            cy = y + rh / 2; hh, ah = m["h"] in hot, m["a"] in hot
+            cy = y + rh / 2; cw = min(112, rh * .74); hh, ah = m["h"] in hot, m["a"] in hot
             if hh or ah: d.rectangle([s(16), s(y + 1), s(1064), s(y + rh - 1)], fill=(44, 38, 0))
-            for x, u, n, a, tx, o in ((62, m["hl"], m["h"], "lm", 112, hh), (1018, m["al"], m["a"], "rm", 968, ah)):
-                crest(im, u, x, cy, min(74, rh * .78), n); d = ImageDraw.Draw(im); f = fit(d, n, BC, z, 330); d.text((s(tx), s(cy)), n, font=f, fill=YEL if o else WHITE, anchor=a)
+            for x, u, n, a, tx, o in ((26 + cw / 2, m["hl"], m["h"], "lm", 40 + cw, hh), (1054 - cw / 2, m["al"], m["a"], "rm", 1040 - cw, ah)):
+                crest(im, u, x, cy, min(112, rh * .74), n); d = ImageDraw.Draw(im); f = fit(d, n, BC, z, 415 - cw); d.text((s(tx), s(cy)), n, font=f, fill=YEL if o else WHITE, anchor=a)
                 if o:
                     b = d.textbbox((s(tx), s(cy)), n, font=f, anchor=a); uy = min(b[3] + s(4), s(y + rh - 5)); d.line([(b[0], uy), (b[2], uy)], fill=YEL, width=s(3))
-            bh = min(56, rh * .70); d.rounded_rectangle([s(470), s(cy - bh / 2), s(610), s(cy + bh / 2)], s(8), fill=WHITE)
+            bh = min(68, rh * .70); d.rounded_rectangle([s(470), s(cy - bh / 2), s(610), s(cy + bh / 2)], s(8), fill=WHITE)
             d.text((s(540), s(cy)), "TBC" if m["tbd"] else f"{m['t'].astimezone(tz):%H:%M}", font=BC(bh * .80), fill=(0, 0, 0), anchor="mm")
             d.line([(s(16), s(y + rh)), (s(1064), s(y + rh))], fill=(80, 80, 84), width=s(1)); y += rh
         y += 4
