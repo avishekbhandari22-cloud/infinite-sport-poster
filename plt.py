@@ -48,6 +48,15 @@ def nth(n): return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 
 def table(lg): return sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))[0]["rows"]
 
 
+def scorers(c, tid):
+    out = {}
+    for d in c.get("details") or []:
+        if not d.get("scoringPlay") or d.get("shootout") or str((d.get("team") or {}).get("id")) != tid: continue
+        p = (d.get("athletesInvolved") or [{}])[0]; n = p.get("shortName") or p.get("displayName") or ""; n = re.sub(r"^[A-Z]\. ", "", n)
+        if n: out.setdefault(n, []).append((d.get("clock") or {}).get("displayValue", "") + (" og" if d.get("ownGoal") else " pen" if d.get("penaltyKick") else ""))
+    return ", ".join(f"{n} {', '.join(t)}" for n, t in out.items())
+
+
 def games(lg, now, day=None):
     """Finished games (of one local match day)."""
     tz = ZoneInfo(MD.LEAGUE_TZ[lg]); out = []
@@ -57,7 +66,8 @@ def games(lg, now, day=None):
         h, a = (next(x for x in c["competitors"] if x["homeAway"] == q) for q in ("home", "away"))
         out.append(dict(t=ko, h=nm(h["team"]["displayName"], h["team"].get("shortDisplayName")), a=nm(a["team"]["displayName"], a["team"].get("shortDisplayName")),
                         hid=str(h["team"]["id"]), aid=str(a["team"]["id"]), hs=int(h["score"]), as_=int(a["score"]),
-                        hc=h["team"].get("color"), ac=a["team"].get("color")))
+                        hc=h["team"].get("color"), ac=a["team"].get("color"), hl=h["team"].get("logo"), al=a["team"].get("logo"),
+                        hg=scorers(c, str(h["team"]["id"])), ag=scorers(c, str(a["team"]["id"]))))
     return sorted(out, key=lambda m: m["t"])
 
 
@@ -151,15 +161,30 @@ def zone(lg, p):
     return GREEN if p <= 8 else BLUE if p <= 24 else RED
 
 
-def draw_table(lg, rows, club, hot=()):
+def results_side(im, ms, day):
+    """Championship: the day's results in the column beside the full table, so everything is in one picture."""
+    d = ImageDraw.Draw(im); x0, x1 = 708, 1064; y = 184
+    d.rectangle([s(x0), s(y), s(x1), s(y + 52)], fill=YEL); t = f"RESULTS {day.day} {day:%b}".upper(); d.text((s((x0 + x1) / 2), s(y + 26)), t, font=BC(36), fill=(0, 0, 0), anchor="mm")
+    y += 56; h = min(150, (1300 - 26 - y) / len(ms)); ln = (h - 6) / 2; z = min(33, ln * .80)
+    for m in ms:
+        d.rounded_rectangle([s(x0), s(y), s(x1), s(y + h - 6)], s(6), fill=(28, 28, 32))
+        for i, (n, u, g, o) in enumerate(((m["h"], m["hl"], m["hs"], m["as_"]), (m["a"], m["al"], m["as_"], m["hs"]))):
+            cy = y + ln * (i + .5) + (1 if i == 0 else -1); crest(im, u, x0 + 26, cy, min(38, ln * .84), n); d = ImageDraw.Draw(im)
+            d.text((s(x0 + 52), s(cy)), n, font=fit(d, n, BB, z, 240), fill=WHITE if g >= o else (165, 165, 172), anchor="lm")
+            d.text((s(x1 - 26), s(cy)), str(g), font=BC(z * 1.12), fill=WHITE if g >= o else (165, 165, 172), anchor="mm")
+        y += h
+
+
+def draw_table(lg, rows, club, hot=(), res=None):
     """Amisha's format: black, white rows with thin lines, yellow points, photo on the right."""
-    im = Image.new("RGBA", (s(W), s(H)), (0, 0, 0, 255)); wide = lg != PL; X1 = 1056 if wide else 690          # players only on the Premier League table (Amisha)
-    if not wide: side(im, club, rows, 640)
+    im = Image.new("RGBA", (s(W), s(H)), (0, 0, 0, 255)); wide = lg != PL and not res; X1 = 1056 if wide else 690          # players only on the Premier League table (Amisha)
+    if res: results_side(im, res, res[0]["t"].astimezone(ZoneInfo(MD.LEAGUE_TZ[lg])).date())
+    elif not wide: side(im, club, rows, 640)
     emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); t = NAME[lg].upper(); d.text((s(196), s(92)), t, font=fit(d, t, BC, 104, X1 - 200 if not wide else 830), fill=WHITE, anchor="lm")
     y = 184; hh = 52; n = len(rows); leg = lg != PL; rh = (1300 - (26 if leg else 0) - y - hh) / n
     C = dict(pos=50, logo=128, team=(170), P=X1 - 228, GD=X1 - 134, PTS=X1 - 42); ln = (225, 225, 225)
     if not wide:     # keep the numbers readable where they meet the photo
-        sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rectangle([0, s(y), s(X1 + 4), s(y + hh + rh * n)], fill=(0, 0, 0, 215)); im.alpha_composite(sh); d = ImageDraw.Draw(im)
+        sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rectangle([0, s(y), s(X1 + 4), s(y + hh + rh * n)], fill=(0, 0, 0, 215 if not res else 0)); im.alpha_composite(sh); d = ImageDraw.Draw(im)
     d.line([(s(16), s(y)), (s(X1), s(y))], fill=ln, width=s(2))
     for k, v in (("pos", "P"), ("P", "P"), ("GD", "GD"), ("PTS", "Pts")): d.text((s(C[k]), s(y + hh / 2)), v, font=BC(36), fill=WHITE, anchor="mm")
     d.text((s(C["team"]), s(y + hh / 2)), "Team", font=BC(36), fill=WHITE, anchor="lm"); y += hh; z = min(38, rh * .74); zs = set()
@@ -227,8 +252,9 @@ def cap_table(lg, rows, ms, m, club, hot):
             r = next((r for r in rows if r["tid"] == club["tid"]), None); lose = m["a"] if club["name"] == m["h"] else m["h"]
             out.append(f"🔥 {club['name']} beat {lose} {max(m['hs'], m['as_'])}-{min(m['hs'], m['as_'])}" if m["hs"] != m["as_"] else f"🤝 {line(m)}")
             if r: out[-1] += f" and are {nth(r['pos'])} on {r['pts']} points" if m["hs"] != m["as_"] else f": {club['name']} are {nth(r['pos'])} on {r['pts']} points"
+            if lg == CH and (m.get("hg") or m.get("ag")): out.append("⚽ " + "; ".join(g for g in (m.get("hg"), m.get("ag")) if g))
             rest = [x for x in ms if x is not m]
-            if rest: out += ["", "Other results:"] + [f"• {line(x)}" for x in rest[:11]]
+            if rest: out += ["", "Other results:"] + [f"• {line(x)}" + (f" ({'; '.join(g for g in (x.get('hg'), x.get('ag')) if g)})" if lg == CH and (x.get("hg") or x.get("ag")) else "") for x in rest[:11]]
             out.append("")
         out += [f"📊 Updated {NAME[lg]} table", f"1️⃣ {N(r0)} – {r0['pts']} pts", f"2️⃣ {N(r1)} – {r1['pts']} pts", f"3️⃣ {N(rows[2])} – {rows[2]['pts']} pts", "",
                 f"{N(r0)} lead by {g} point{'s' if g != 1 else ''}." if g else f"{N(r0)} and {N(r1)} are level at the top.", ""]
@@ -319,7 +345,7 @@ def make_table(lg, day, now, dry, k):
     if lg == CL:
         hot = pl_ids(); return publish(k, draw_table(lg, rows[:18], None, hot), cap_table(lg, rows, ms, None, None, hot), dry, draw_table(lg, rows[18:], None, hot))
     m, club = main_game(lg, rows, ms); print("featured:", club and club["name"], "photos:", len(photos(club["name"])) if club else 0)
-    return publish(k, draw_table(lg, rows, club), cap_table(lg, rows, ms, m, club, ()), dry)
+    return publish(k, draw_table(lg, rows, club, res=ms if lg == CH else None), cap_table(lg, rows, ms, m, club, ()), dry)
 
 
 def upcoming(lg, now):
