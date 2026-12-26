@@ -428,7 +428,12 @@ if __name__ == "__main__":
     a = ap.parse_args(); only = [x for x in a.only.split(",") if x in ORDER]; now = dt.datetime.now(UTC)
     if a.mode == "demo": demo(now); ok = True
     elif a.mode == "key":
-        t = key(); ok = bool(t)
+        raw = os.environ.get("FB_PAGE_TOKEN_PLT", "").strip(); t = key(); ok = bool(t); print("saved key length:", len(raw))
+        for lab, tok in (("saved key", raw), ("page key used for posting", t)):
+            try:   # kind, expiry and permissions only - the key is never printed
+                with urllib.request.urlopen(G + "debug_token?" + urllib.parse.urlencode(dict(input_token=tok, access_token=raw)), timeout=30) as r: x = json.load(r)["data"]
+                e = x.get("expires_at", 0); print(f"{lab}: {x.get('type')}, valid {x.get('is_valid')}, for this page {x.get('profile_id') == PAGE}, expires {'never' if not e else dt.datetime.fromtimestamp(e, UTC).date()}, permissions {sorted(x.get('scopes') or [])}")
+            except Exception as e: print(lab, "check:", why(e))
         try:
             with urllib.request.urlopen(f"{G}{PAGE}?" + urllib.parse.urlencode(dict(fields="name", access_token=t)), timeout=30) as r: print("key works for:", json.load(r)["name"])
         except Exception as e: ok = False; print("key does not work:", why(e) if t else "not set")
