@@ -17,7 +17,7 @@ MD.LEAGUE_TZ[CL] = MD.LEAGUE_TZ[CH] = "Europe/Istanbul"; FX.TZ[CL] = FX.TZ[CH] =
 _espn_ev, _espn_fx = MD.fetch_events, FX.fixtures       # ESPN has no 1. Lig: it comes from the federation (tsl_tff.py)
 MD.fetch_events = lambda lg, now: TFF.events(now) if lg == CH else _espn_ev(lg, now)
 FX.fixtures = lambda lg, now, *a: TFF.fixtures(now)[0] if lg == CH else _espn_fx(lg, now, *a)
-NAME = {PL: "Süper Lig", CH: "1. Lig", CL: "Champions League"}; EMB = {CL: 2}
+NAME = {PL: "Turkish Süper Lig", CH: "Turkish 1. Lig", CL: "Champions League"}; TITLE = {PL: "TURKISH SÜPER LİG", CH: "TURKISH 1. LİG", CL: "CHAMPIONS LEAGUE"}; EMB = {CL: 2}
 TAG = {PL: "#SüperLig #TurkishSuperLig #TrendyolSüperLig", CH: "#1Lig #Trendyol1Lig #TurkishFootball", CL: "#ChampionsLeague #UCL #SüperLig"}
 ACC, INK, WHITE, GREEN, BLUE, RED = (227, 10, 23), (150, 0, 12), (255, 255, 255), (20, 140, 30), (24, 92, 210), (190, 24, 34)      # Turkish red and white
 ALIAS = {"Boro": "Middlesbrough", "Man City": "Manchester City", "Man United": "Manchester United", "Man Utd": "Manchester United", "Spurs": "Tottenham",
@@ -46,6 +46,7 @@ def slug(t): return re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKD", t.re
 def fit(d, t, mk, z, w):
     while z > 14 and d.textlength(t, font=mk(z)) > s(w): z -= 1
     return mk(z)
+def season(t=None): t = t or dt.datetime.now(UTC); y = t.year if t.month >= 7 else t.year - 1; return f"{y}-{(y + 1) % 100:02d}"      # 2026-27
 def nth(n): return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
@@ -146,7 +147,8 @@ def zone(lg, p):
 def draw_table(lg, rows, club, hot=()):
     """Amisha's format (full table left, photo of the winning club right) in Turkish red and white."""
     im = base(); wide = True; X1 = 1056          # full width, no player side on this page (Amisha, 27 Dec)
-    emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); t = up(NAME[lg]) if lg != CL else NAME[lg].upper(); d.text((s(196), s(92)), t, font=fit(d, t, BC, 104, X1 - 200 if not wide else 830), fill=WHITE, anchor="lm")
+    emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); t = TITLE[lg]; d.text((s(196), s(66)), t, font=fit(d, t, BC, 98, 850), fill=WHITE, anchor="lm")
+    d.text((s(198), s(138)), f"{season()} SEASON", font=BC(52), fill=(255, 72, 82), anchor="lm")
     y = 184; hh = 52; n = len(rows); leg = True; rh = (1300 - (26 if leg else 0) - y - hh) / n
     C = dict(pos=50, logo=128, team=(170), P=X1 - 228, GD=X1 - 134, PTS=X1 - 42); ln = (225, 225, 225)
     d.rectangle([s(16), s(y), s(X1), s(y + hh)], fill=ACC)
@@ -176,8 +178,9 @@ def draw_table(lg, rows, club, hot=()):
 
 def draw_fixtures(lg, ms, mw, hot=()):
     im = base(); emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); tz, zl = ZoneInfo(FX.TZ[lg][0]), FX.zone_label(lg, ms[0]["t"])
-    t = up(NAME[lg]) if lg != CL else NAME[lg].upper(); d.text((s(196), s(66)), t, font=fit(d, t, BC, 88, 850), fill=WHITE, anchor="lm")
-    d.text((s(198), s(136)), f"{'MATCHDAY' if lg == CL else 'MATCHWEEK'} {mw} FIXTURES" if mw else "THIS WEEK'S FIXTURES", font=BC(50), fill=(255, 72, 82), anchor="lm")
+    t = TITLE[lg]; d.text((s(196), s(66)), t, font=fit(d, t, BC, 98, 850), fill=WHITE, anchor="lm")
+    t = f"{season(ms[0]['t'])}  •  " + (f"{'MATCHDAY' if lg == CL else 'MATCHWEEK'} {mw} FIXTURES" if mw else "THIS WEEK'S FIXTURES")
+    d.text((s(198), s(138)), t, font=fit(d, t, BC, 52, 850), fill=(255, 72, 82), anchor="lm")
     d.text((s(1054), s(184)), f"Kick-off times: {zl}", font=BB(26), fill=(200, 200, 205), anchor="rm")
     if hot: d.text((s(26), s(184)), "Turkish clubs on white", font=BB(26), fill=WHITE, anchor="lm")
     days = []
@@ -209,7 +212,7 @@ def line(m): return f"{m['h']} {m['hs']}-{m['as_']} {m['a']}"
 def cap_table(lg, rows, ms, m, club, hot):
     out = []; N = lambda r: nm(r["full"], r["team"]); r0, r1 = rows[0], rows[1]; g = r0["pts"] - r1["pts"]
     if lg == CL:
-        out = ["⭐ Champions League table: how are the Turkish clubs doing?", ""] + [f"• {N(r)}: {nth(r['pos'])}, {r['pts']} pts" for r in rows if r["tid"] in hot]
+        out = [f"⭐ Champions League {season()} table: how are the Turkish clubs doing?", ""] + [f"• {N(r)}: {nth(r['pos'])}, {r['pts']} pts" for r in rows if r["tid"] in hot]
         out += ["", "Top 8 go straight to the round of 16, 9th to 24th play the play-off round.", "Places 19–36 are in the comments 👇", "", "Which Turkish club goes furthest this season?"]
     else:
         if m:
@@ -219,7 +222,7 @@ def cap_table(lg, rows, ms, m, club, hot):
             rest = [x for x in ms if x is not m]
             if rest: out += ["", "Other results:"] + [f"• {line(x)}" for x in rest[:11]]
             out.append("")
-        out += [f"📊 Updated {NAME[lg]} table", f"1️⃣ {N(r0)} – {r0['pts']} pts", f"2️⃣ {N(r1)} – {r1['pts']} pts", f"3️⃣ {N(rows[2])} – {rows[2]['pts']} pts", "",
+        out += [f"📊 Updated {NAME[lg]} table, {season()}", f"1️⃣ {N(r0)} – {r0['pts']} pts", f"2️⃣ {N(r1)} – {r1['pts']} pts", f"3️⃣ {N(rows[2])} – {rows[2]['pts']} pts", "",
                 f"{N(r0)} lead by {g} point{'s' if g != 1 else ''}." if g else f"{N(r0)} and {N(r1)} are level at the top.", ""]
         out.append("Who wins the title this season? 👇" if lg == PL else "Who is going up to the Süper Lig? 👇")
     return "\n".join(out + ["", TAG[lg]])
@@ -229,8 +232,8 @@ def cap_fix(lg, ms, mw, hot):
     tz = ZoneInfo(FX.TZ[lg][0]); f = lambda m: f"{m['h']} vs {m['a']} – {m['t'].astimezone(tz):%a} " + ("TBC" if m["tbd"] else f"{m['t'].astimezone(tz):%H:%M}")
     if lg == CL:
         e = [m for m in ms if m["h"] in hot or m["a"] in hot]
-        out = [(f"⭐ Champions League Matchday {mw}" if mw else "⭐ Champions League this week") + (": the Turkish clubs in action" if e else ""), ""] + [f"• {f(m)}" for m in (e or ms)] + ["", f"{len(ms)} games in total."]
-    else: out = [f"📅 {NAME[lg]}" + (f" Matchweek {mw}" if mw else "") + " fixtures", ""] + [f"• {f(m)}" for m in ms]
+        out = [(f"⭐ Champions League {season(ms[0]['t'])}, Matchday {mw}" if mw else "⭐ Champions League this week") + (": the Turkish clubs in action" if e else ""), ""] + [f"• {f(m)}" for m in (e or ms)] + ["", f"{len(ms)} games in total."]
+    else: out = [f"📅 {NAME[lg]} {season(ms[0]['t'])}" + (f", Matchweek {mw}" if mw else "") + " fixtures", ""] + [f"• {f(m)}" for m in ms]
     return "\n".join(out + [f"Kick-off times in {FX.zone_label(lg, ms[0]['t'])}.", "", "Your score predictions? 👇", "", TAG[lg]])
 
 
@@ -446,7 +449,7 @@ def showcase(now, dry):
                 hot = pl_ids(); ok &= publish(k, draw_table(lg, rows[:18], None, hot), cap_table(lg, rows, [], None, None, hot), dry, draw_table(lg, rows[18:], None, hot))
             else:
                 ms = games(lg, now, d); m, club = main_game(lg, rows, ms); cap = cap_table(lg, rows, ms, m, club, ())
-                if playing[lg]: cap = cap.replace(f"📊 Updated {NAME[lg]} table", f"📊 {NAME[lg]} table so far, with more games still to finish today")
+                if playing[lg]: cap = cap.replace(f"📊 Updated {NAME[lg]} table, {season()}", f"📊 {NAME[lg]} table so far, with more games still to finish today")
                 ok &= publish(k, draw_table(lg, rows, club), cap, dry)
             gap()
         except Exception as e: ok = False; print(f"[{lg}] ERROR: {type(e).__name__}: {str(e)[:200]}")
