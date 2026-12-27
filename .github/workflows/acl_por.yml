@@ -1,0 +1,41 @@
+name: AFC Elite + Liga Portugal tables (28 Dec, 12 am Nepal)
+on:
+  schedule:
+    - cron: "40 18 27 12 *"   # backup only: skips whatever is already on the page
+  workflow_dispatch:
+    inputs:
+      test: { description: "true = pictures only, post nothing", default: "true" }
+permissions:
+  contents: write
+concurrency:
+  group: acl-por-${{ inputs.test || 'false' }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Wait for 12 am Nepal time
+        if: ${{ inputs.test != 'true' }}
+        run: |
+          [ "$(date -u +%Y%m%d)" = "20261227" ] || { echo "one-off, only for 27 Dec 2026 UTC"; exit 1; }
+          S=$(( $(date -u -d "2026-12-27 18:12:00" +%s) - $(date -u +%s) )); echo "waiting $S s"; if [ $S -gt 0 ]; then sleep $S; fi
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt && sudo apt-get install -y fonts-dejavu-core >/dev/null
+      - name: Build and post
+        env:
+          PYTHONUNBUFFERED: "1"
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+        run: python acl_por.py ${{ inputs.test == 'true' && '--test' || '' }}
+      - name: Keep a copy of the pictures
+        if: ${{ always() }}
+        run: |
+          mkdir -p /tmp/p && cp out/ap_* /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-acl-por
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm preview && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-acl-por
