@@ -516,5 +516,9 @@ if __name__ == "__main__":
             t = page_key(os.environ.get(lab, "").strip(), True); print(lab, "->", "reaches this page" if t else "no access to this page")
             if t and not ok:
                 with urllib.request.urlopen(f"{G}{PAGE}?" + urllib.parse.urlencode(dict(fields="name", access_token=t)), timeout=30) as r: print("page name on Facebook:", json.load(r)["name"]); ok = True
+                raw = os.environ.get(lab, "").strip()
+                with urllib.request.urlopen(G + "debug_token?" + urllib.parse.urlencode(dict(input_token=raw, access_token=raw)), timeout=30) as r: x = json.load(r)["data"]
+                g = {q["scope"]: ("all pages" if not q.get("target_ids") else PAGE in q["target_ids"]) for q in x.get("granular_scopes") or []}; e = x.get("expires_at", 0)
+                print("key type", x.get("type"), "valid", x.get("is_valid"), "expires", "never" if not e else dt.datetime.fromtimestamp(e, UTC).date()); print("rights on this page:", {k: v for k, v in g.items() if k.startswith("pages")})
     else: ok = {"tables": lambda: tables(now, only, a.dry_run, again=a.force), "night": lambda: night(only, a.dry_run), "check": lambda: check(only, a.dry_run), "showcase": lambda: showcase(now, a.dry_run), "fixtures": lambda: fixtures(only, a.dry_run, a.force), "fixtures10": lambda: fixtures(only, a.dry_run, wait=True)}[a.mode]()
     sys.exit(0 if ok else 1)
