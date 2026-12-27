@@ -1,5 +1,6 @@
 name: Turkish 1. Lig source test
 on: { workflow_dispatch: {} }
+permissions: { contents: write }
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -7,3 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tsl_probe.py
+      - run: |
+          cd /tmp/p && git init -q && git checkout -q -b preview-probe
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm probe && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-probe
