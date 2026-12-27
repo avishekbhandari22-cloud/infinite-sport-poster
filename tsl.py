@@ -209,32 +209,62 @@ def draw_fixtures(lg, ms, mw, hot=()):
 def line(m): return f"{m['h']} {m['hs']}-{m['as_']} {m['a']}"
 
 
+TN = {PL: "Süper Lig", CH: "1. Lig", CL: "Şampiyonlar Ligi"}      # captions and comments are in Turkish
+DAY = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+MON = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+
+
+def resumes(lg):
+    """During a break: when the league starts again."""
+    now = dt.datetime.now(UTC)
+    for k in range(0, 45, 5):
+        ms = FX.fixtures(lg, now + dt.timedelta(days=k))
+        if ms:
+            m = ms[0]; t = m["t"].astimezone(ZoneInfo(MD.LEAGUE_TZ[lg])); L = lambda n: nm(ALIAS.get(n, n), n)
+            return f"⏸️ {TN[lg]}, {t.day} {MON[t.month - 1]} {DAY[t.weekday()]} günü {L(m['h'])} - {L(m['a'])} maçıyla devam edecek." if t.date() > now.astimezone(t.tzinfo).date() + dt.timedelta(days=5) else None
+
+
 def cap_table(lg, rows, ms, m, club, hot):
     out = []; N = lambda r: nm(r["full"], r["team"]); r0, r1 = rows[0], rows[1]; g = r0["pts"] - r1["pts"]
     if lg == CL:
-        out = [f"⭐ Champions League {season()} table: how are the Turkish clubs doing?", ""] + [f"• {N(r)}: {nth(r['pos'])}, {r['pts']} pts" for r in rows if r["tid"] in hot]
-        out += ["", "Top 8 go straight to the round of 16, 9th to 24th play the play-off round.", "Places 19–36 are in the comments 👇", "", "Which Turkish club goes furthest this season?"]
+        out = [f"⭐ Şampiyonlar Ligi {season()} puan durumu: Türk takımları kaçıncı sırada?", ""] + [f"• {N(r)}: {r['pos']}. sıra, {r['pts']} puan" for r in rows if r["tid"] in hot]
+        out += ["", "İlk 8 takım doğrudan son 16 turuna çıkıyor, 9-24. sıradaki takımlar play-off oynuyor.", "19-36. sıralar yorumlarda 👇", "", "Bu sezon hangi Türk takımı daha ileri gider?"]
     else:
         if m:
-            r = next((r for r in rows if r["tid"] == club["tid"]), None); lose = m["a"] if club["name"] == m["h"] else m["h"]
-            out.append(f"🔥 {club['name']} beat {lose} {max(m['hs'], m['as_'])}-{min(m['hs'], m['as_'])}" if m["hs"] != m["as_"] else f"🤝 {line(m)}")
-            if r: out[-1] += f" and are {nth(r['pos'])} on {r['pts']} points" if m["hs"] != m["as_"] else f": {club['name']} are {nth(r['pos'])} on {r['pts']} points"
+            r = next((r for r in rows if r["tid"] == club["tid"]), None); out.append(("🔥 " if m["hs"] != m["as_"] else "🤝 ") + line(m))
+            if r: out.append(f"{club['name']} {r['pts']} puanla {r['pos']}. sırada.")
             rest = [x for x in ms if x is not m]
-            if rest: out += ["", "Other results:"] + [f"• {line(x)}" for x in rest[:11]]
+            if rest: out += ["", "Diğer sonuçlar:"] + [f"• {line(x)}" for x in rest[:11]]
             out.append("")
-        out += [f"📊 Updated {NAME[lg]} table, {season()}", f"1️⃣ {N(r0)} – {r0['pts']} pts", f"2️⃣ {N(r1)} – {r1['pts']} pts", f"3️⃣ {N(rows[2])} – {rows[2]['pts']} pts", "",
-                f"{N(r0)} lead by {g} point{'s' if g != 1 else ''}." if g else f"{N(r0)} and {N(r1)} are level at the top.", ""]
-        out.append("Who wins the title this season? 👇" if lg == PL else "Who is going up to the Süper Lig? 👇")
+        out += [f"📊 {TN[lg]} {season()} puan durumu", f"1️⃣ {N(r0)} – {r0['pts']} puan", f"2️⃣ {N(r1)} – {r1['pts']} puan", f"3️⃣ {N(rows[2])} – {rows[2]['pts']} puan", "",
+                f"{N(r0)} {g} puan farkla lider." if g else f"Zirvede {N(r0)} ve {N(r1)} puan puana.", ""]
+        x = None if m else resumes(lg)
+        if x: out += [x, ""]
+        out.append("Sizce bu sezon şampiyon kim olur? 👇" if lg == PL else "Sizce Süper Lig'e hangi takımlar yükselir? 👇")
     return "\n".join(out + ["", TAG[lg]])
 
 
+def com_table(lg, rows, hot):
+    """Two comments by the page under its own post."""
+    N = lambda r: nm(r["full"], r["team"]); a, b = rows[0], rows[1]
+    if lg == CL: h = [r for r in rows if r["tid"] in hot]; return ["Türk takımları içinde en iyi performansı sizce kim gösteriyor? 👇", "Şampiyonlar Ligi'ni bu sezon kim kazanır? 🏆"] if h else ["Şampiyonlar Ligi'ni bu sezon kim kazanır? 🏆"]
+    low = rows[15:18] if lg == PL else rows[16:20]; low = ", ".join(N(r) for r in low[:-1]) + " ve " + N(low[-1])
+    return [f"{N(a)} {a['pts']} puan, {N(b)} {b['pts']} puan. Zirve yarışında favoriniz hangi takım? 👇", f"Düşme hattında {low} var. Sizce hangisi ligde kalır? 👇"]
+
+
+def com_fix(lg, ms, hot):
+    m = next((m for m in ms if m["h"] in hot or m["a"] in hot), None) if lg == CL else max(ms, key=lambda m: BIG.get(m["h"], 0) + BIG.get(m["a"], 0)) if lg == PL else ms[0]
+    return ["Bu haftanın en çok beklediğiniz maçı hangisi? 👇"] + ([f"{m['h']} - {m['a']} maçı için skor tahmininiz nedir? 👇"] if m else [])
+
+
 def cap_fix(lg, ms, mw, hot):
-    tz = ZoneInfo(FX.TZ[lg][0]); f = lambda m: f"{m['h']} vs {m['a']} – {m['t'].astimezone(tz):%a} " + ("TBC" if m["tbd"] else f"{m['t'].astimezone(tz):%H:%M}")
+    tz = ZoneInfo(FX.TZ[lg][0]); f = lambda m: f"{m['h']} - {m['a']}: {DAY[m['t'].astimezone(tz).weekday()]} " + ("(saat belli değil)" if m["tbd"] else f"{m['t'].astimezone(tz):%H:%M}")
+    head = f"{TN[lg]} {season(ms[0]['t'])}, " + (f"{mw}. hafta" if mw else "bu hafta")
     if lg == CL:
         e = [m for m in ms if m["h"] in hot or m["a"] in hot]
-        out = [(f"⭐ Champions League {season(ms[0]['t'])}, Matchday {mw}" if mw else "⭐ Champions League this week") + (": the Turkish clubs in action" if e else ""), ""] + [f"• {f(m)}" for m in (e or ms)] + ["", f"{len(ms)} games in total."]
-    else: out = [f"📅 {NAME[lg]} {season(ms[0]['t'])}" + (f", Matchweek {mw}" if mw else "") + " fixtures", ""] + [f"• {f(m)}" for m in ms]
-    return "\n".join(out + [f"Kick-off times in {FX.zone_label(lg, ms[0]['t'])}.", "", "Your score predictions? 👇", "", TAG[lg]])
+        out = [f"⭐ {head}" + (": Türk takımları sahada" if e else ""), ""] + [f"• {f(m)}" for m in (e or ms)] + ["", f"Toplam {len(ms)} maç oynanacak."]
+    else: out = [f"📅 {head} maç programı", ""] + [f"• {f(m)}" for m in ms] + [""]
+    return "\n".join(out + ["Saatler Türkiye saatiyledir.", "", "Skor tahminleriniz neler? 👇", "", TAG[lg]])
 
 
 # ---------------------------------------------------------------- posting
@@ -293,8 +323,8 @@ def on_page(t, cap):
     except Exception as e: print("could not read the page's posts:", why(e)); return None
 
 
-def publish(k, im, cap, dry, rest=None):
-    os.makedirs("out", exist_ok=True); fn = "out/tsl_" + re.sub(r"[^\w.]+", "_", k); im.save(fn + ".jpg", quality=95); open(fn + ".txt", "w", encoding="utf-8").write(cap); print(f"--- {k}\n{cap}\n")
+def publish(k, im, cap, dry, rest=None, com=()):
+    os.makedirs("out", exist_ok=True); fn = "out/tsl_" + re.sub(r"[^\w.]+", "_", k); im.save(fn + ".jpg", quality=95); open(fn + ".txt", "w", encoding="utf-8").write(cap); print(f"--- {k}\n{cap}\n\nCOMMENTS: {list(com)}\n")
     if rest is not None: rest.save(fn + "_rest.jpg", quality=95)
     if dry: return True
     t = key()
@@ -307,19 +337,22 @@ def publish(k, im, cap, dry, rest=None):
     except Exception as e: print(f"[{k}] NOT POSTED: {why(e)}"); return False
     pid = x.get("post_id") or x["id"]; print(f"[{k}] posted {pid.split('_')[-1]}"); save(k, dict(id=pid, at=dt.datetime.now(UTC).isoformat()[:19]))
     if rest is not None:
-        try: time.sleep(5); c = cups.fb_photo_comment(pid, t, jpg(rest), "Places 19-36 👇"); cups.fb_pin_comment(c["id"], t); print(f"[{k}] comment pinned")
+        try: time.sleep(5); c = cups.fb_photo_comment(pid, t, jpg(rest), "19-36. sıralar 👇"); cups.fb_pin_comment(c["id"], t); print(f"[{k}] comment pinned")
         except Exception as e: print(f"[{k}] comment: {why(e)}")
     try: sp.fb_like(pid, t); print(f"[{k}] liked")
     except Exception as e: print(f"[{k}] like: {why(e)}")
+    for c in com:
+        try: time.sleep(12); sp.fb_comment_text(pid, t, c); print(f"[{k}] commented")
+        except Exception as e: print(f"[{k}] comment: {why(e)}")
     return True
 
 
 def make_table(lg, day, now, dry, k):
     rows = table(lg); ms = games(lg, now, day)
     if lg == CL:
-        hot = pl_ids(); return publish(k, draw_table(lg, rows[:18], None, hot), cap_table(lg, rows, ms, None, None, hot), dry, draw_table(lg, rows[18:], None, hot))
+        hot = pl_ids(); return publish(k, draw_table(lg, rows[:18], None, hot), cap_table(lg, rows, ms, None, None, hot), dry, draw_table(lg, rows[18:], None, hot), com_table(lg, rows, hot))
     m, club = main_game(lg, rows, ms); club = club or dict(tid=rows[0]["tid"], name=nm(rows[0]["full"], rows[0]["team"]), col="8a1020"); print("featured:", club and club["name"])
-    return publish(k, draw_table(lg, rows, club), cap_table(lg, rows, ms, m, club, ()), dry)
+    return publish(k, draw_table(lg, rows, club), cap_table(lg, rows, ms, m, club, ()), dry, None, com_table(lg, rows, ()))
 
 
 def upcoming(lg, now):
@@ -422,7 +455,7 @@ def fixtures(only, dry, force=False, wait=False):
             hot = {FX.nm({"shortDisplayName": r["team"], "displayName": r["full"]}) for r in table(PL)} if lg == CL else set()
             L = lambda n: nm(ALIAS.get(n, n), n)
             hot = {L(n) for n in hot}; ms = [dict(m, h=L(m["h"]), a=L(m["a"])) for m in ms]
-            ok &= publish(k, draw_fixtures(lg, ms, mw, hot), cap_fix(lg, ms, mw, hot), dry)
+            ok &= publish(k, draw_fixtures(lg, ms, mw, hot), cap_fix(lg, ms, mw, hot), dry, None, com_fix(lg, ms, hot))
         except Exception as e: ok = False; print(f"[{lg}] ERROR: {type(e).__name__}: {str(e)[:200]}")
     return ok
 
