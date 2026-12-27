@@ -1,21 +1,24 @@
 """Turkish Süper Lig - its own automatic posts (Amisha, 27 Dec 2026), made like plt.py (Premier League Table - England).
-  tables     Süper Lig as soon as the day's games are over; Champions League (Turkish clubs marked) at 4:15 am Nepal
-  fixtures   10:00 am Nepal, one day before the round: Süper Lig and Champions League, kick-off times in Turkey time
+  tables     Süper Lig as soon as the day's games are over; 1. Lig and Champions League (Turkish clubs marked) at 4:15 am Nepal
+  fixtures   10:00 am Nepal, one day before the round: Süper Lig, 1. Lig and Champions League, kick-off times in Turkey time
   check      5:00 am Nepal: posts anything that was missed and checks that the posts are really on the page
-Player photos: tsl_players/<club>.webp|jpg|png, supplied by Amisha. No photo for a club = its big crest is drawn instead.
-  python tsl.py tables|night|check|fixtures|demo|key [--only tur.1,uefa.champions] [--dry-run] [--force]"""
+1. Lig (second division) data comes from tsl_tff.py. Full-width tables, no player photos on this page.
+  python tsl.py tables|night|check|fixtures|demo|key [--only tur.1,tur.2,uefa.champions] [--dry-run] [--force]"""
 import argparse, datetime as dt, glob, json, math, os, random, re, subprocess, sys, time, unicodedata, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
-import standings_post as sp, stadium as S, matchday as MD, fixtures as FX, cups
+import standings_post as sp, stadium as S, matchday as MD, fixtures as FX, cups, tsl_tff as TFF
 
 HERE = os.path.dirname(os.path.abspath(__file__)); K, W, H = 2, 1080, 1350
 PAGE = "1555165161004557"; STATE = "state/tsl.json"; G = "https://graph.facebook.com/v21.0/"
-PL, CL = "tur.1", "uefa.champions"; ORDER = [PL, CL]
+PL, CH, CL = "tur.1", "tur.2", "uefa.champions"; ORDER = [PL, CH, CL]
 UTC = dt.timezone.utc
-MD.LEAGUE_TZ[CL] = "Europe/Istanbul"; FX.TZ[CL] = FX.TZ[PL]       # everything on this page in Turkey time
-NAME = {PL: "Süper Lig", CL: "Champions League"}; EMB = {PL: 18, CL: 2}
-TAG = {PL: "#SüperLig #TurkishSuperLig #TrendyolSüperLig", CL: "#ChampionsLeague #UCL #SüperLig"}
+MD.LEAGUE_TZ[CL] = MD.LEAGUE_TZ[CH] = "Europe/Istanbul"; FX.TZ[CL] = FX.TZ[CH] = FX.TZ[PL]       # everything on this page in Turkey time
+_espn_ev, _espn_fx = MD.fetch_events, FX.fixtures       # ESPN has no 1. Lig: it comes from the federation (tsl_tff.py)
+MD.fetch_events = lambda lg, now: TFF.events(now) if lg == CH else _espn_ev(lg, now)
+FX.fixtures = lambda lg, now, *a: TFF.fixtures(now)[0] if lg == CH else _espn_fx(lg, now, *a)
+NAME = {PL: "Süper Lig", CH: "1. Lig", CL: "Champions League"}; EMB = {CL: 2}
+TAG = {PL: "#SüperLig #TurkishSuperLig #TrendyolSüperLig", CH: "#1Lig #Trendyol1Lig #TurkishFootball", CL: "#ChampionsLeague #UCL #SüperLig"}
 ACC, INK, WHITE, GREEN, BLUE, RED = (227, 10, 23), (150, 0, 12), (255, 255, 255), (20, 140, 30), (24, 92, 210), (190, 24, 34)      # Turkish red and white
 ALIAS = {"Boro": "Middlesbrough", "Man City": "Manchester City", "Man United": "Manchester United", "Man Utd": "Manchester United", "Spurs": "Tottenham",
          "Nottm Forest": "Nottingham Forest", "Nott'm Forest": "Nottingham Forest", "C Palace": "Crystal Palace", "Sheff Utd": "Sheffield United", "Wolverhampton Wanderers": "Wolves",
@@ -47,7 +50,9 @@ def nth(n): return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 
 
 
 # ---------------------------------------------------------------- live data
-def table(lg): return sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))[0]["rows"]
+def table(lg):
+    if lg == CH: return TFF.table()
+    return sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))[0]["rows"]
 
 
 def scorers(c, tid):
@@ -76,13 +81,6 @@ def games(lg, now, day=None):
 def pl_ids(): return {r["tid"] for r in table(PL)}
 
 
-def photos(name):
-    keys = {slug(name), slug(name.replace("Manchester", "Man")), slug(name.split(" ")[0]) if name.split(" ")[0] not in ("Manchester", "Crystal", "Aston", "Nottingham") else slug(name)}
-    if name == "Tottenham": keys |= {"spurs", "tottenhamhotspur"}
-    return [f for f in sorted(glob.glob(os.path.join(HERE, "tsl_players", "*")))
-            if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp")) and slug(re.sub(r"[-_ ]?\d+$", "", os.path.splitext(os.path.basename(f))[0])) in keys]
-
-
 def main_game(lg, rows, ms):
     """The day's headline game and the club to show: its winner (a draw: the higher club)."""
     if not ms: return None, None
@@ -91,7 +89,7 @@ def main_game(lg, rows, ms):
     def sc(m):
         v = w(m["hid"], m["h"]) + w(m["aid"], m["a"]) + abs(m["hs"] - m["as_"]) * .5
         win = m["h"] if m["hs"] > m["as_"] else m["a"]
-        return v + (4 if m["hs"] != m["as_"] else 0) + (2 if lg == PL and m["hs"] != m["as_"] and photos(win) else 0)
+        return v + (4 if m["hs"] != m["as_"] else 0)
     m = max(ms, key=sc); home = m["hs"] > m["as_"] or (m["hs"] == m["as_"] and pos.get(m["hid"], 99) < pos.get(m["aid"], 99))
     return m, dict(tid=m["hid"] if home else m["aid"], name=m["h"] if home else m["a"], col=m["hc"] if home else m["ac"])
 
@@ -107,7 +105,7 @@ def flag(im, cx, cy, box):
 
 
 def emblem(im, lg, cx, cy, box):
-    if lg == PL: return flag(im, cx, cy, box * .94)
+    if lg != CL: return flag(im, cx, cy, box * .94)
     for v, disc in (("500-dark", False), ("500", True)):
         e = sp.fetch_logo(f"https://a.espncdn.com/i/leaguelogos/soccer/{v}/{EMB[lg]}.png", 500)
         if e is None: continue
@@ -129,38 +127,6 @@ def crest(im, url, cx, cy, box, name):
     im.alpha_composite(e, (x, y))
 
 
-def side(im, club, rows, x0):
-    """Right side: the featured club's player photo, else its big crest in club colours."""
-    if not club: return
-    fs = photos(club["name"]); w, h = s(W - x0), s(H)
-    ready = [f for f in fs if f.lower().endswith(".webp")]
-    if ready:   # prepared cut-out (960x2700, face always in the same place) on a soft glow in the club's colour
-        p = Image.open(random.choice(ready)).convert("RGBA")
-        try: c = tuple(int(club["col"][i:i + 2], 16) for i in (0, 2, 4))
-        except Exception: c = (90, 90, 100)
-        if max(c) < 60 or min(c) > 200: c = (110, 114, 130)
-        g = Image.new("RGB", (120, 338)); ImageDraw.Draw(g).ellipse([-4, 20, 124, 300], fill=tuple(int(v * .62) for v in c)); g = g.filter(ImageFilter.GaussianBlur(26)).resize((960, 2700), Image.BICUBIC)
-        f = Image.new("L", (960, 1)); f.putdata([int(255 * min(1, max(0, (i - 20) / 200))) for i in range(960)]); f = f.resize((960, 2700))
-        lay = g.convert("RGBA"); lay.alpha_composite(p); im.paste(lay, (s(600), 0), f); return
-    if fs:
-        p = ImageOps.exif_transpose(Image.open(random.choice(fs))); cut = p.mode in ("RGBA", "LA") and p.convert("RGBA").getchannel("A").getextrema()[0] < 20
-        p = p.convert("RGBA")
-        if cut:
-            p = p.crop(p.getbbox()); k = max(w / p.width * 1.12, h * .80 / p.height); p = p.resize((int(p.width * k), int(p.height * k)), Image.LANCZOS)
-            y = max(s(40), h - p.height); im.alpha_composite(p.crop((max(0, (p.width - w) // 2), 0, min(p.width, (p.width - w) // 2 + w), min(p.height, h - y))), (s(x0), y))
-        else:
-            im.alpha_composite(ImageOps.fit(p, (w, h), Image.LANCZOS, centering=(.5, .3)), (s(x0), 0))
-        f = Image.new("L", (w, 1)); f.putdata([int(255 * max(0, 1 - i / (w * .30))) for i in range(w)]); b = Image.new("RGBA", (w, h), (0, 0, 0, 255)); b.putalpha(f.resize((w, h))); im.alpha_composite(b, (s(x0), 0)); return
-    try: c = tuple(int(club["col"][i:i + 2], 16) for i in (0, 2, 4))
-    except Exception: c = (90, 90, 100)
-    if max(c) < 60: c = (70, 70, 80)
-    if min(c) > 200: c = (120, 124, 140)
-    g = Image.new("RGB", (w // 8, h // 8)); ImageDraw.Draw(g).ellipse([-w // 40, h // 8 * .22, w // 8 * 1.25, h // 8 * .80], fill=c)
-    g = g.filter(ImageFilter.GaussianBlur(26)).resize((w, h), Image.BICUBIC); base = im.convert("RGB"); lay = Image.new("RGB", im.size); lay.paste(g, (s(x0), 0)); im.paste(ImageChops.add(base, lay), (0, 0))
-    r = next((r for r in rows if r["tid"] == club["tid"]), None); crest(im, r and r["logo"], 886, H * .47, 330, club["name"])
-    d = ImageDraw.Draw(im); d.text((s(886), s(H * .47 + 236)), up(club["name"]), font=fit(d, up(club["name"]), BC, 58, 360), fill=WHITE, anchor="mm")
-
-
 def base():
     """Dark crimson page background."""
     g = Image.new("RGB", (1, 256)); g.putdata([tuple(int(a + (b - a) * (i / 255)) for a, b in zip((52, 4, 11), (9, 2, 4))) for i in range(256)]); return g.resize((s(W), s(H)), Image.BICUBIC).convert("RGBA")
@@ -173,18 +139,16 @@ def mark(im, y=1326):
 
 def zone(lg, p):
     if lg == PL: return GREEN if p <= 2 else BLUE if p <= 4 else RED if p >= 16 else None
+    if lg == CH: return GREEN if p <= 2 else BLUE if p <= 7 else RED if p >= 17 else None
     return GREEN if p <= 8 else BLUE if p <= 24 else RED
 
 
 def draw_table(lg, rows, club, hot=()):
     """Amisha's format (full table left, photo of the winning club right) in Turkish red and white."""
-    im = base(); wide = lg != PL; X1 = 1056 if wide else 690          # players only on the Premier League table (Amisha)
-    if not wide: side(im, club, rows, 640)
-    emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); t = up(NAME[lg]) if lg == PL else NAME[lg].upper(); d.text((s(196), s(92)), t, font=fit(d, t, BC, 104, X1 - 200 if not wide else 830), fill=WHITE, anchor="lm")
+    im = base(); wide = True; X1 = 1056          # full width, no player side on this page (Amisha, 27 Dec)
+    emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); t = up(NAME[lg]) if lg != CL else NAME[lg].upper(); d.text((s(196), s(92)), t, font=fit(d, t, BC, 104, X1 - 200 if not wide else 830), fill=WHITE, anchor="lm")
     y = 184; hh = 52; n = len(rows); leg = True; rh = (1300 - (26 if leg else 0) - y - hh) / n
     C = dict(pos=50, logo=128, team=(170), P=X1 - 228, GD=X1 - 134, PTS=X1 - 42); ln = (225, 225, 225)
-    if not wide:     # keep the numbers readable where they meet the photo
-        sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rectangle([0, s(y), s(X1 + 4), s(y + hh + rh * n)], fill=(18, 2, 5, 215)); im.alpha_composite(sh); d = ImageDraw.Draw(im)
     d.rectangle([s(16), s(y), s(X1), s(y + hh)], fill=ACC)
     for k, v in (("pos", "P"), ("P", "P"), ("GD", "GD"), ("PTS", "Pts")): d.text((s(C[k]), s(y + hh / 2)), v, font=BC(36), fill=WHITE, anchor="mm")
     d.text((s(C["team"]), s(y + hh / 2)), "Team", font=BC(36), fill=WHITE, anchor="lm"); y += hh; z = min(38, rh * .74); zs = set()
@@ -202,7 +166,7 @@ def draw_table(lg, rows, club, hot=()):
         for k, v in (("P", str(r["mp"])), ("GD", f"+{gd}" if gd > 0 else str(gd))): d.text((s(C[k]), s(cy)), v, font=BC(z), fill=INK if h else WHITE, anchor="mm")
         d.text((s(C["PTS"]), s(cy)), str(r["pts"]), font=BC(z * 1.12), fill=WHITE, anchor="mm"); y += rh
     d.line([(s(16), s(y)), (s(X1), s(y))], fill=ln, width=s(2)); mark(im); d = ImageDraw.Draw(im)
-    L = {PL: ((GREEN, "Champions League"), (BLUE, "Europe"), (RED, "Relegation")), CL: ((GREEN, "Round of 16"), (BLUE, "Play-off round"), (RED, "Eliminated"))}.get(lg, ())
+    L = {PL: ((GREEN, "Champions League"), (BLUE, "Europe"), (RED, "Relegation")), CH: ((GREEN, "Promotion"), (BLUE, "Play-offs"), (RED, "Relegation")), CL: ((GREEN, "Round of 16"), (BLUE, "Play-off round"), (RED, "Eliminated"))}.get(lg, ())
     x = 24
     for c, v in L:
         if c in zs: d.rectangle([s(x), s(y + 9), s(x + 16), s(y + 25)], fill=c); d.text((s(x + 23), s(y + 17)), v, font=BB(22), fill=WHITE, anchor="lm"); x += 23 + d.textlength(v, font=BB(22)) / K + 24
@@ -212,7 +176,7 @@ def draw_table(lg, rows, club, hot=()):
 
 def draw_fixtures(lg, ms, mw, hot=()):
     im = base(); emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); tz, zl = ZoneInfo(FX.TZ[lg][0]), FX.zone_label(lg, ms[0]["t"])
-    t = up(NAME[lg]) if lg == PL else NAME[lg].upper(); d.text((s(196), s(66)), t, font=fit(d, t, BC, 88, 850), fill=WHITE, anchor="lm")
+    t = up(NAME[lg]) if lg != CL else NAME[lg].upper(); d.text((s(196), s(66)), t, font=fit(d, t, BC, 88, 850), fill=WHITE, anchor="lm")
     d.text((s(198), s(136)), f"{'MATCHDAY' if lg == CL else 'MATCHWEEK'} {mw} FIXTURES" if mw else "THIS WEEK'S FIXTURES", font=BC(50), fill=(255, 72, 82), anchor="lm")
     d.text((s(1054), s(184)), f"Kick-off times: {zl}", font=BB(26), fill=(200, 200, 205), anchor="rm")
     if hot: d.text((s(26), s(184)), "Turkish clubs on white", font=BB(26), fill=WHITE, anchor="lm")
@@ -257,7 +221,7 @@ def cap_table(lg, rows, ms, m, club, hot):
             out.append("")
         out += [f"📊 Updated {NAME[lg]} table", f"1️⃣ {N(r0)} – {r0['pts']} pts", f"2️⃣ {N(r1)} – {r1['pts']} pts", f"3️⃣ {N(rows[2])} – {rows[2]['pts']} pts", "",
                 f"{N(r0)} lead by {g} point{'s' if g != 1 else ''}." if g else f"{N(r0)} and {N(r1)} are level at the top.", ""]
-        out.append("Who wins the title this season? 👇")
+        out.append("Who wins the title this season? 👇" if lg == PL else "Who is going up to the Süper Lig? 👇")
     return "\n".join(out + ["", TAG[lg]])
 
 
@@ -351,7 +315,7 @@ def make_table(lg, day, now, dry, k):
     rows = table(lg); ms = games(lg, now, day)
     if lg == CL:
         hot = pl_ids(); return publish(k, draw_table(lg, rows[:18], None, hot), cap_table(lg, rows, ms, None, None, hot), dry, draw_table(lg, rows[18:], None, hot))
-    m, club = main_game(lg, rows, ms); club = club or dict(tid=rows[0]["tid"], name=nm(rows[0]["full"], rows[0]["team"]), col="8a1020"); print("featured:", club and club["name"], "photos:", len(photos(club["name"])) if club else 0)
+    m, club = main_game(lg, rows, ms); club = club or dict(tid=rows[0]["tid"], name=nm(rows[0]["full"], rows[0]["team"]), col="8a1020"); print("featured:", club and club["name"])
     return publish(k, draw_table(lg, rows, club), cap_table(lg, rows, ms, m, club, ()), dry)
 
 
@@ -422,6 +386,7 @@ def check(only, dry):
 def one_round(lg, now, ms):
     """Only the games of the next round, and its number: a club that has already played (or is playing) in the round of the
     first game has its next game in a LATER round, so that game is left out."""
+    if lg == CH: return TFF.fixtures(now) if ms else (ms, None)
     if lg == CL or not ms: return ms, FX.matchweek(lg, ms) if ms else None
     mp, recent = {}, set()
     for r in table(lg):
@@ -499,11 +464,14 @@ def demo(now):
         try:
             for k in range(45):
                 t = now + dt.timedelta(days=k); ms = real(lg, t)
-                if ms and ms[0]["t"] - t < dt.timedelta(days=2): break
+                if ms and (lg == CH or ms[0]["t"] - t < dt.timedelta(days=2)): break
             FX.fixtures = lambda l, n, *a: ms
+            if lg == CH: keep = one_round; globals()["one_round"] = lambda l, n, q: TFF.fixtures(t)
             fixtures([lg], True, True)
         except Exception: import traceback; traceback.print_exc()
-        finally: FX.fixtures = real
+        finally:
+            FX.fixtures = real
+            if lg == CH: globals()["one_round"] = keep
 
 
 if __name__ == "__main__":
