@@ -1,0 +1,57 @@
+name: Turkish Süper Lig
+# Automatic posts for the page "Turkish Süper Lig" only. Times are UTC, Nepal = UTC+5:45. See tsl.py.
+on:
+  schedule:
+    - cron: "19 17 * * *"   # night: waits for the games to finish, everything out by 4:15 am Nepal
+    - cron: "47 18 * * *"   # backup starts (an extra copy just waits its turn and finds nothing left to do)
+    - cron: "9 20 * * *"
+    - cron: "33 21 * * *"
+    - cron: "49 22 * * *"   # 5:00 am Nepal check: posts anything missed, confirms the posts are on the page
+    - cron: "17 3 * * *"    # 10:00 am Nepal: fixtures, one day before the round
+    - cron: "39 4 * * *"    # backup for the fixtures
+  workflow_dispatch:
+    inputs:
+      mode: { description: "demo, key, tables, night, check, fixtures", default: "demo" }
+      only: { description: "tur.1,uefa.champions", default: "tur.1,uefa.champions" }
+      dry_run: { description: "true = build only, do not post", default: "true" }
+permissions:
+  contents: write
+concurrency:
+  group: tsl
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Run
+        env:
+          FB_PAGE_TOKEN_TSL: ${{ secrets.FB_PAGE_TOKEN_TSL }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+          CRON: ${{ github.event.schedule }}
+          MODE: ${{ inputs.mode }}
+          ONLY: ${{ inputs.only || 'tur.1,uefa.champions' }}
+          DRY: ${{ github.event_name != 'schedule' && inputs.dry_run != 'false' && '--dry-run' || '' }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          case "$CRON" in
+            "19 17 * * *"|"47 18 * * *"|"9 20 * * *"|"33 21 * * *") MODE=night ;;
+            "49 22 * * *") MODE=check ;;
+            "17 3 * * *") MODE=fixtures10 ;;
+            "39 4 * * *") MODE=fixtures ;;
+          esac
+          EXTRA=""; if [ "$MODE" = "tables-again" ]; then MODE=tables; EXTRA="--force"; fi
+          python tsl.py "$MODE" --only "$ONLY" $DRY $EXTRA
+      - name: Keep the pictures
+        if: ${{ always() }}
+        run: |
+          ls out/tsl_* >/dev/null 2>&1 || exit 0
+          mkdir -p /tmp/p && cp out/tsl_* /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-tsl
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm preview && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-tsl
