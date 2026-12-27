@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       mode: { description: "demo, key, tables, night, check, fixtures", default: "demo" }
-      only: { description: "tur.1,uefa.champions", default: "tur.1,uefa.champions" }
+      only: { description: "tur.1,tur.2,uefa.champions", default: "tur.1,tur.2,uefa.champions" }
       dry_run: { description: "true = build only, do not post", default: "true" }
 permissions:
   contents: write
@@ -35,7 +35,7 @@ jobs:
           FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
           CRON: ${{ github.event.schedule }}
           MODE: ${{ inputs.mode }}
-          ONLY: ${{ inputs.only || 'tur.1,uefa.champions' }}
+          ONLY: ${{ inputs.only || 'tur.1,tur.2,uefa.champions' }}
           DRY: ${{ github.event_name != 'schedule' && inputs.dry_run != 'false' && '--dry-run' || '' }}
           PYTHONUNBUFFERED: "1"
         run: |
