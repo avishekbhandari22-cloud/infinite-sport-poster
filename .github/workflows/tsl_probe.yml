@@ -1,0 +1,9 @@
+name: Turkish 1. Lig source test
+on: { workflow_dispatch: {} }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tsl_probe.py
