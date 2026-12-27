@@ -4,7 +4,7 @@
   check      5:00 am Nepal: posts anything that was missed and checks that the posts are really on the page
 Player photos: tsl_players/<club>.webp|jpg|png, supplied by Amisha. No photo for a club = its big crest is drawn instead.
   python tsl.py tables|night|check|fixtures|demo|key [--only tur.1,uefa.champions] [--dry-run] [--force]"""
-import argparse, datetime as dt, glob, json, os, random, re, subprocess, sys, time, unicodedata, urllib.parse, urllib.request
+import argparse, datetime as dt, glob, json, math, os, random, re, subprocess, sys, time, unicodedata, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 import standings_post as sp, stadium as S, matchday as MD, fixtures as FX, cups
@@ -20,9 +20,9 @@ ACC, INK, WHITE, GREEN, BLUE, RED = (227, 10, 23), (150, 0, 12), (255, 255, 255)
 ALIAS = {"Boro": "Middlesbrough", "Man City": "Manchester City", "Man United": "Manchester United", "Man Utd": "Manchester United", "Spurs": "Tottenham",
          "Nottm Forest": "Nottingham Forest", "Nott'm Forest": "Nottingham Forest", "C Palace": "Crystal Palace", "Sheff Utd": "Sheffield United", "Wolverhampton Wanderers": "Wolves",
          "West Bromwich Albion": "West Brom", "Queens Park Rangers": "QPR", "Tottenham Hotspur": "Tottenham", "AFC Bournemouth": "Bournemouth", "Brighton & Hove Albion": "Brighton",
-         "Newcastle United": "Newcastle", "Leeds United": "Leeds", "West Ham United": "West Ham", "Preston North End": "Preston", "Norwich City": "Norwich", "Lincoln City": "Lincoln", "Swansea City": "Swansea", "Stoke City": "Stoke", "Cardiff City": "Cardiff", "Derby County": "Derby",
+         "Newcastle United": "Newcastle", "Leeds United": "Leeds", "West Ham United": "West Ham", "Preston North End": "Preston", "Norwich City": "Norwich", "Lincoln City": "Lincoln", "Swansea City": "Swansea", "Stoke City": "Stoke", "Cardiff City": "Cardiff", "Derby County": "Derby", "Internazionale": "Inter",
          "Fenerbahce": "Fenerbahçe", "Besiktas": "Beşiktaş", "Kasimpasa": "Kasımpaşa", "Goztepe": "Göztepe", "Istanbul Basaksehir": "Başakşehir", "Basaksehir": "Başakşehir", "Istanbul BB": "Başakşehir",
-         "Caykur Rizespor": "Rizespor", "Genclerbirligi": "Gençlerbirliği", "Genclerbirligi SK": "Gençlerbirliği", "Eyupspor": "Eyüpspor", "Gaziantep FK": "Gaziantep", "Amed SFK": "Amedspor", "Amed SK": "Amedspor", "Amed": "Amedspor", "Erzurumspor FK": "Erzurumspor", "BB Erzurumspor": "Erzurumspor", "Erzurum BB": "Erzurumspor", "Corum FK": "Çorum FK", "Corum": "Çorum FK", "Çorum": "Çorum FK"}
+         "Caykur Rizespor": "Rizespor", "Genclerbirligi": "Gençlerbirliği", "Genclerbirligi SK": "Gençlerbirliği", "Genclerbirli": "Gençlerbirliği", "Eyupspor": "Eyüpspor", "Gaziantep FK": "Gaziantep", "Amed SFK": "Amedspor", "Amed SK": "Amedspor", "Amed": "Amedspor", "Erzurumspor FK": "Erzurumspor", "BB Erzurumspor": "Erzurumspor", "Erzurum BB": "Erzurumspor", "Erzurum": "Erzurumspor", "Corum FK": "Çorum FK", "Corum": "Çorum FK", "Çorum": "Çorum FK"}
 DROP = (" City", " Town", " United", " County", " Athletic", " Wanderers", " Rovers")
 KEEP = {"Manchester City", "Manchester United", "Bristol City", "Sheffield United", "Lincoln City", "Hull City", "Coventry City", "Ipswich Town"}
 BIG = {"Galatasaray": 10, "Fenerbahçe": 10, "Beşiktaş": 8, "Trabzonspor": 7}
@@ -97,7 +97,17 @@ def main_game(lg, rows, ms):
 
 
 # ---------------------------------------------------------------- pictures
+def flag(im, cx, cy, box):
+    """Turkish flag badge (ESPN still has the league's old sponsor logo)."""
+    k, n = 4, int(s(box)); g = Image.new("RGBA", (n * k, n * k), (0, 0, 0, 0)); d = ImageDraw.Draw(g); u = n * k / 100
+    o = lambda x, y, r, c: d.ellipse([(x - r) * u, (y - r) * u, (x + r) * u, (y + r) * u], fill=c)
+    o(50, 50, 50, WHITE); o(50, 50, 46, ACC); o(42, 50, 25, WHITE); o(48.5, 50, 20, ACC)
+    d.polygon([((69 + (12 if i % 2 == 0 else 4.6) * math.cos(math.pi + i * math.pi / 5)) * u, (50 + (12 if i % 2 == 0 else 4.6) * math.sin(math.pi + i * math.pi / 5)) * u) for i in range(10)], fill=WHITE)
+    g = g.resize((n, n), Image.LANCZOS); im.alpha_composite(g, (int(s(cx) - n / 2), int(s(cy) - n / 2)))
+
+
 def emblem(im, lg, cx, cy, box):
+    if lg == PL: return flag(im, cx, cy, box * .94)
     for v, disc in (("500-dark", False), ("500", True)):
         e = sp.fetch_logo(f"https://a.espncdn.com/i/leaguelogos/soccer/{v}/{EMB[lg]}.png", 500)
         if e is None: continue
@@ -157,8 +167,7 @@ def base():
 
 
 def mark(im, y=1326):
-    d = ImageDraw.Draw(im); f = BC(27); d.rounded_rectangle([s(22), s(y - 14), s(50), s(y + 14)], s(6), fill=ACC)
-    d.ellipse([s(27), s(y - 8), s(43), s(y + 8)], fill=WHITE); d.ellipse([s(31), s(y - 6.5), s(44), s(y + 6.5)], fill=ACC); d.ellipse([s(40), s(y - 2.6), s(45.2), s(y + 2.6)], fill=WHITE)
+    flag(im, 36, y, 30); d = ImageDraw.Draw(im); f = BC(27)
     d.text((s(60), s(y)), "TURKISH", font=f, fill=WHITE, anchor="lm"); d.text((s(66) + d.textlength("TURKISH", font=f), s(y)), "SÜPER LİG", font=f, fill=(255, 72, 82), anchor="lm")
 
 
