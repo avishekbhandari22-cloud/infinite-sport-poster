@@ -7,7 +7,7 @@ PAGES = {
                zones={"esp.1": [((1, 4), "g", "Champions League"), ((5, 6), "b", "Europe"), ((18, 20), "r", "Relegation")], "esp.2": [((1, 2), "g", "Promotion"), ((3, 6), "b", "Play-offs"), ((19, 22), "r", "Relegation")]},
                tags={"esp.1": "#LaLiga #LaLigaEASports #Fútbol", "esp.2": "#LaLigaHypermotion #Segunda #Fútbol", CL: "#ChampionsLeague #UCL #LaLiga"},
                big={"Real Madrid": 10, "Barcelona": 10, "Atlético": 8, "Athletic Club": 5, "Betis": 5, "Sevilla": 4, "Valencia": 4, "Villarreal": 4}),
-    "de": dict(id="", leagues=("ger.1", "ger.2", CL), emblem=10, mark=("BUNDESLIGA STANDINGS", "GERMANY"), clubs="German clubs",
+    "de": dict(id="1518047711396000", leagues=("ger.1", "ger.2", CL), emblem=10, mark=("BUNDESLIGA STANDINGS", "GERMANY"), clubs="German clubs",
                title={"ger.1": "GERMAN BUNDESLIGA", "ger.2": "GERMAN 2. BUNDESLIGA", CL: "CHAMPIONS LEAGUE"}, flag=("h", [K_, (221, 0, 0), (255, 206, 0)]),
                bg=((44, 44, 48), (8, 8, 10)), acc=(221, 0, 0), act=W, sub=(255, 206, 0), ink=(170, 0, 0),
                zones={"ger.1": [((1, 4), "g", "Champions League"), ((5, 6), "b", "Europe"), ((16, 16), "o", "Relegation play-off"), ((17, 18), "r", "Relegation")], "ger.2": [((1, 2), "g", "Promotion"), ((3, 3), "b", "Promotion play-off"), ((16, 16), "o", "Relegation play-off"), ((17, 18), "r", "Relegation")]},
