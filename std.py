@@ -276,7 +276,7 @@ def cap_daily(lg, rows, day):
     Y = X["daily"]; c2 = lg == CH; nl = X.get("tl", X["league"])[c2]; k = (day.toordinal() + 2 + c2) % 5; pt = lambda r: f"{r['pos']}. {N(r)} – {r['pts']} {X['pts']}"
     def best(f, hi=True):
         v = (max if hi else min)(f(r) for r in rows); return join([N(r) for r in rows if f(r) == v][:4]), v
-    out = ["📅 " + Y["date"](X["days"][day.weekday()].capitalize(), day.day, X["months"][day.month - 1]), ""]
+    out = []; date = Y["date"](X["days"][day.weekday()].capitalize(), day.day, X["months"][day.month - 1])      # the hook comes first: Facebook folds the text after the first lines
     if k == 0:
         g = rows[0]["pts"] - rows[1]["pts"]; out += [X["table"].format(l=nl, s=szn())] + [f"{e} {N(r)} – {r['pts']} {X['pts']}" for e, r in zip(("1️⃣", "2️⃣", "3️⃣"), rows)] + ["", X["lead"](N(rows[0]), g) if g else X["tie"].format(a=N(rows[0]), b=N(rows[1]))]
     elif k == 1: out += [Y["top"][c2]] + [pt(r) for r in rows if zone(lg, r["pos"]) in (GREEN, BLUE)]
@@ -284,7 +284,7 @@ def cap_daily(lg, rows, day):
     elif k == 3: out += [Y["goals"].format(l=nl)] + [Y[q].format(n=n, v=v) for q, (n, v) in (("gf", best(lambda r: r["gf"])), ("ga", best(lambda r: r["ga"], False)))]
     else: out += [Y["form"].format(l=nl)] + [Y[q].format(n=n, v=v) for q, (n, v) in (("win", best(lambda r: r["w"])), ("loss", best(lambda r: r["l"], False)))]
     x = resumes(lg); q = X["q"][c2] if k in (0, 4) else Y["q"][k - 1][c2]
-    return "\n".join(out + [""] + ([x, ""] if x else []) + [q, "", TAG[lg]])
+    return "\n".join(out + [""] + ([x, ""] if x else []) + [q, "", date, TAG[lg]])
 
 
 def com_table(lg, rows, hot):
