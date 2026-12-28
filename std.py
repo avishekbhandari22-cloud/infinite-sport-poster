@@ -224,7 +224,7 @@ def cap_table(lg, rows, ms, m, club, hot):
             rest = [x for x in ms if x is not m]
             if rest: out += ["", X["others"]] + [f"• {line(x)}" for x in rest[:11]]
             out.append("")
-        out += [X["table"].format(l=nl[lg == CH], s=szn())] + [f"{e} {N(r)} – {r['pts']} {X['pts']}" for e, r in zip(("1️⃣", "2️⃣", "3️⃣"), rows)] + ["", X["lead"](N(r0), g) if g else X["tie"].format(a=N(r0), b=N(r1)), ""]
+        out += [X["table"].format(l=X.get("tl", nl)[lg == CH], s=szn())] + [f"{e} {N(r)} – {r['pts']} {X['pts']}" for e, r in zip(("1️⃣", "2️⃣", "3️⃣"), rows)] + ["", X["lead"](N(r0), g) if g else X["tie"].format(a=N(r0), b=N(r1)), ""]
         x = None if m else resumes(lg)
         if x: out += [x, ""]
         out.append(X["q"][lg == CH])
