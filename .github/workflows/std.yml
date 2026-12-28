@@ -1,0 +1,63 @@
+name: La Liga, Bundesliga, Serie A pages
+# Automatic posts for La Liga Standings - Spain, Bundesliga Standings - Germany and Serie A Standings - Italy. Times are UTC, Nepal = UTC+5:45. See std.py.
+on:
+  schedule:
+    - cron: "23 17 * * *"   # night: waits for the games to finish, everything out by 4:15 am Nepal
+    - cron: "51 18 * * *"   # backup starts (an extra copy just waits its turn and finds nothing left to do)
+    - cron: "13 20 * * *"
+    - cron: "37 21 * * *"
+    - cron: "52 22 * * *"   # 5:00 am Nepal check: posts anything missed, confirms the posts are on the page
+    - cron: "21 3 * * *"    # 10:00 am Nepal: fixtures, one day before the round
+    - cron: "43 4 * * *"    # backup for the fixtures
+  workflow_dispatch:
+    inputs:
+      mode: { description: "demo, key, tables, night, check, fixtures", default: "demo" }
+      page: { description: "es, de, it or all", default: "all" }
+      only: { description: "empty = all; or e.g. esp.1,esp.2", default: "" }
+      dry_run: { description: "true = build only, do not post", default: "true" }
+permissions:
+  contents: write
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        page: ${{ fromJSON((inputs.page == '' || inputs.page == null || inputs.page == 'all') && '["es","de","it"]' || format('["{0}"]', inputs.page)) }}
+    concurrency:
+      group: std-${{ matrix.page }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Run
+        env:
+          STD_PAGE: ${{ matrix.page }}
+          FB_PAGE_TOKEN_PLT: ${{ secrets.FB_PAGE_TOKEN_PLT }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+          CRON: ${{ github.event.schedule }}
+          MODE: ${{ inputs.mode }}
+          ONLY: ${{ inputs.only }}
+          DRY: ${{ github.event_name != 'schedule' && inputs.dry_run != 'false' && '--dry-run' || '' }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          case "$CRON" in
+            "23 17 * * *"|"51 18 * * *"|"13 20 * * *"|"37 21 * * *") MODE=night ;;
+            "52 22 * * *") MODE=check ;;
+            "21 3 * * *") MODE=fixtures10 ;;
+            "43 4 * * *") MODE=fixtures ;;
+          esac
+          EXTRA=""; if [ "$MODE" = "tables-again" ]; then MODE=tables; EXTRA="--force"; fi
+          python std.py "$MODE" ${ONLY:+--only "$ONLY"} $DRY $EXTRA
+      - name: Keep the pictures
+        if: ${{ always() }}
+        run: |
+          ls out/std_* >/dev/null 2>&1 || exit 0
+          mkdir -p /tmp/p && cp out/std_* /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-std-${{ matrix.page }}
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm preview && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-std-${{ matrix.page }}
