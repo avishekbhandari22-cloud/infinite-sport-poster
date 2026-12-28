@@ -9,9 +9,13 @@ on:
     - cron: "52 22 * * *"   # 5:00 am Nepal check: posts anything missed, confirms the posts are on the page
     - cron: "21 3 * * *"    # 10:00 am Nepal: fixtures, one day before the round
     - cron: "43 4 * * *"    # backup for the fixtures
+    - cron: "7 9 * * *"     # no game today: second division table at 12:30 the country's own time (waits for it)
+    - cron: "26 10 * * *"   # backup
+    - cron: "9 15 * * *"    # no game today: first division table at 19:00 the country's own time (waits for it)
+    - cron: "34 16 * * *"   # backup
   workflow_dispatch:
     inputs:
-      mode: { description: "demo, key, tables, night, check, fixtures", default: "demo" }
+      mode: { description: "demo, key, tables, night, check, fixtures, daily", default: "demo" }
       page: { description: "es, de, it or all", default: "all" }
       only: { description: "empty = all; or e.g. esp.1,esp.2", default: "" }
       dry_run: { description: "true = build only, do not post", default: "true" }
@@ -24,7 +28,7 @@ jobs:
       matrix:
         page: ${{ fromJSON((inputs.page == '' || inputs.page == null || inputs.page == 'all') && '["es","de","it"]' || format('["{0}"]', inputs.page)) }}
     concurrency:
-      group: std-${{ matrix.page }}
+      group: std-${{ matrix.page }}${{ contains(fromJSON('["7 9 * * *","26 10 * * *","9 15 * * *","34 16 * * *"]'), github.event.schedule) && '-daily' || '' }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 350
@@ -51,6 +55,8 @@ jobs:
             "52 22 * * *") MODE=check ;;
             "21 3 * * *") MODE=fixtures10 ;;
             "43 4 * * *") MODE=fixtures ;;
+            "7 9 * * *"|"26 10 * * *") MODE=daily1 ;;
+            "9 15 * * *"|"34 16 * * *") MODE=daily2 ;;
           esac
           EXTRA=""; if [ "$MODE" = "tables-again" ]; then MODE=tables; EXTRA="--force"; fi
           python std.py "$MODE" ${ONLY:+--only "$ONLY"} $DRY $EXTRA
