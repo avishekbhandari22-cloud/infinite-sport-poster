@@ -3,19 +3,19 @@ W = (255, 255, 255); K_ = (0, 0, 0); CL = "uefa.champions"
 PAGES = {
     "es": dict(id="1554616541061788", leagues=("esp.1", "esp.2", CL), emblem=15, mark=("LA LIGA STANDINGS", "SPAIN"), clubs="Spanish clubs",
                title={"esp.1": "SPANISH LA LIGA", "esp.2": "SPANISH SEGUNDA", CL: "CHAMPIONS LEAGUE"}, flag=("h", [(198, 11, 30), (255, 196, 0), (255, 196, 0), (198, 11, 30)]),
-               bg=((62, 4, 14), (16, 2, 5)), acc=(255, 196, 0), act=(60, 2, 12), sub=(255, 206, 40), ink=(150, 0, 16),
+               bg=((150, 8, 28), (34, 0, 8)), glow=(236, 24, 44), panel=(30, 2, 9), line=(255, 196, 0), rule=(98, 24, 36), head=((214, 22, 42), (150, 6, 24)), rib=((255, 236, 92), (242, 178, 0)), ribt=(60, 2, 12), pts=((255, 236, 92), (242, 178, 0)), ptse=(255, 250, 200), ptst=(40, 2, 8), bar=(168, 8, 28), acc=(255, 196, 0), act=(60, 2, 12), sub=(255, 206, 40), ink=(150, 0, 16),
                zones={"esp.1": [((1, 4), "g", "Champions League"), ((5, 6), "b", "Europe"), ((18, 20), "r", "Relegation")], "esp.2": [((1, 2), "g", "Promotion"), ((3, 6), "b", "Play-offs"), ((19, 22), "r", "Relegation")]},
                tags={"esp.1": "#LaLiga #LaLigaEASports #Fútbol", "esp.2": "#LaLigaHypermotion #Segunda #Fútbol", CL: "#ChampionsLeague #UCL #LaLiga"},
                big={"Real Madrid": 10, "Barcelona": 10, "Atlético": 8, "Athletic Club": 5, "Betis": 5, "Sevilla": 4, "Valencia": 4, "Villarreal": 4}),
     "de": dict(id="1518047711396000", leagues=("ger.1", "ger.2", CL), emblem=10, mark=("BUNDESLIGA STANDINGS", "GERMANY"), clubs="German clubs",
                title={"ger.1": "GERMAN BUNDESLIGA", "ger.2": "GERMAN 2. BUNDESLIGA", CL: "CHAMPIONS LEAGUE"}, flag=("h", [K_, (221, 0, 0), (255, 206, 0)]),
-               bg=((44, 44, 48), (8, 8, 10)), acc=(221, 0, 0), act=W, sub=(255, 206, 0), ink=(170, 0, 0),
+               bg=((70, 72, 82), (10, 10, 13)), glow=(190, 196, 214), panel=(16, 17, 21), line=(226, 6, 19), rule=(64, 66, 74), head=((236, 24, 32), (170, 0, 8)), rib=((240, 26, 34), (176, 0, 8)), ribt=W, pts=((255, 236, 92), (242, 178, 0)), ptse=(255, 250, 200), ptst=K_, bar=(190, 0, 10), acc=(221, 0, 0), act=W, sub=(255, 206, 0), ink=(170, 0, 0),
                zones={"ger.1": [((1, 4), "g", "Champions League"), ((5, 6), "b", "Europe"), ((16, 16), "o", "Relegation play-off"), ((17, 18), "r", "Relegation")], "ger.2": [((1, 2), "g", "Promotion"), ((3, 3), "b", "Promotion play-off"), ((16, 16), "o", "Relegation play-off"), ((17, 18), "r", "Relegation")]},
                tags={"ger.1": "#Bundesliga #Fußball #BundesligaTabelle", "ger.2": "#2Bundesliga #Fußball #ZweiteLiga", CL: "#ChampionsLeague #UCL #Bundesliga"},
                big={"Bayern": 10, "Dortmund": 9, "Leverkusen": 7, "RB Leipzig": 6, "Frankfurt": 5, "Schalke 04": 6, "Hamburger SV": 5, "Köln": 4}),
     "it": dict(id="1605538445969766", leagues=("ita.1", "ita.2", CL), emblem=0, mark=("SERIE A STANDINGS", "ITALY"), clubs="Italian clubs",
                title={"ita.1": "ITALIAN SERIE A", "ita.2": "ITALIAN SERIE B", CL: "CHAMPIONS LEAGUE"}, flag=("v", [(0, 146, 70), W, (206, 43, 55)]),
-               bg=((6, 38, 92), (2, 10, 30)), acc=(0, 146, 70), act=W, sub=(110, 226, 160), ink=(0, 100, 48),
+               bg=((8, 84, 214), (2, 18, 70)), glow=(30, 130, 255), panel=(3, 15, 52), line=(60, 150, 255), rule=(28, 58, 128), head=((20, 104, 240), (6, 58, 168)), rib=((24, 190, 92), (0, 128, 56)), ribt=W, pts=((36, 206, 104), (0, 132, 58)), ptse=(200, 255, 222), ptst=W, bar=(0, 122, 56), acc=(0, 146, 70), act=W, sub=(110, 226, 160), ink=(0, 100, 48),
                zones={"ita.1": [((1, 4), "g", "Champions League"), ((5, 6), "b", "Europe"), ((18, 20), "r", "Relegation")], "ita.2": [((1, 2), "g", "Promotion"), ((3, 8), "b", "Play-offs"), ((16, 17), "o", "Play-out"), ((18, 20), "r", "Relegation")]},
                tags={"ita.1": "#SerieA #Calcio #ClassificaSerieA", "ita.2": "#SerieB #Calcio #SerieBKT", CL: "#ChampionsLeague #UCL #SerieA"},
                big={"Inter": 10, "Milan": 10, "Juventus": 10, "Napoli": 9, "Roma": 8, "Lazio": 6, "Atalanta": 6}),
@@ -53,3 +53,12 @@ TEXT = {
                cl_com=["Quale italiana ti sta convincendo di più in questa Champions? 👇", "Chi vincerà la Champions quest'anno? 🏆"], round="{n}ª giornata", week="questa settimana", fix=": partite e orari", cl_fix=": in campo le italiane", cl_n="In totale {n} partite.",
                tbd="(orario da definire)", times="Orari italiani.", fix_q="I vostri pronostici? 👇", fix_com="Quale partita aspetti di più? 👇", fix_pred="Il tuo pronostico per {h} - {a}? 👇"),
 }
+TEXT["es"]["daily"] = dict(date=lambda w, d, m: f"{w} {d} de {m}", top=("🌍 Así están los puestos europeos de LaLiga:", "⬆️ Así está la lucha por el ascenso a Primera:"), low="🔻 La lucha por la permanencia en {l}:",
+    goals="⚽ Los números de {l}:", gf="Más goles a favor: {n} ({v})", ga="Menos goles en contra: {n} ({v})", form="📈 Victorias y derrotas en {l}:", win="Más victorias: {n} ({v})", loss="Menos derrotas: {n} ({v})",
+    q=(("¿Quién acabará entre los cuatro primeros? 👇", "¿Quién aguantará hasta el final? 👇"), ("¿Quién se salvará? 👇", "¿Quién se salvará? 👇"), ("¿Qué equipo juega mejor al fútbol esta temporada? 👇", "¿Qué equipo te está sorprendiendo más? 👇")))
+TEXT["de"]["daily"] = dict(date=lambda w, d, m: f"{w}, {d}. {m}", top=("🌍 So sieht es auf den Europapokal-Plätzen aus:", "⬆️ So steht es im Aufstiegsrennen:"), low="🔻 Der Abstiegskampf in der {l}:",
+    goals="⚽ Die {l} in Zahlen:", gf="Meiste Tore: {n} ({v})", ga="Wenigste Gegentore: {n} ({v})", form="📈 Siege und Niederlagen in der {l}:", win="Meiste Siege: {n} ({v})", loss="Wenigste Niederlagen: {n} ({v})",
+    q=(("Wer landet am Ende unter den ersten Vier? 👇", "Wer hält bis zum Schluss durch? 👇"), ("Wer schafft den Klassenerhalt? 👇", "Wer schafft den Klassenerhalt? 👇"), ("Welche Mannschaft spielt in dieser Saison den besten Fußball? 👇", "Welche Mannschaft überrascht dich am meisten? 👇")))
+TEXT["it"]["daily"] = dict(date=lambda w, d, m: f"{w} {d} {m}", top=("🌍 Ecco la corsa ai posti in Europa:", "⬆️ Ecco la corsa alla promozione:"), low="🔻 La lotta salvezza in {l}:",
+    goals="⚽ I numeri della {l}:", gf="Più gol fatti: {n} ({v})", ga="Meno gol subiti: {n} ({v})", form="📈 Vittorie e sconfitte in {l}:", win="Più vittorie: {n} ({v})", loss="Meno sconfitte: {n} ({v})",
+    q=(("Chi chiuderà tra le prime quattro? 👇", "Chi resisterà fino alla fine? 👇"), ("Chi si salverà? 👇", "Chi si salverà? 👇"), ("Quale squadra gioca il calcio migliore quest'anno? 👇", "Quale squadra ti sta sorprendendo di più? 👇")))
