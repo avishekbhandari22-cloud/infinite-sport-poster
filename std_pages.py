@@ -13,7 +13,7 @@ PAGES = {
                zones={"ger.1": [((1, 4), "g", "Champions League"), ((5, 6), "b", "Europe"), ((16, 16), "o", "Relegation play-off"), ((17, 18), "r", "Relegation")], "ger.2": [((1, 2), "g", "Promotion"), ((3, 3), "b", "Promotion play-off"), ((16, 16), "o", "Relegation play-off"), ((17, 18), "r", "Relegation")]},
                tags={"ger.1": "#Bundesliga #Fußball #BundesligaTabelle", "ger.2": "#2Bundesliga #Fußball #ZweiteLiga", CL: "#ChampionsLeague #UCL #Bundesliga"},
                big={"Bayern": 10, "Dortmund": 9, "Leverkusen": 7, "RB Leipzig": 6, "Frankfurt": 5, "Schalke 04": 6, "Hamburger SV": 5, "Köln": 4}),
-    "it": dict(id="", leagues=("ita.1", "ita.2", CL), emblem=0, mark=("SERIE A STANDINGS", "ITALY"), clubs="Italian clubs",
+    "it": dict(id="1605538445969766", leagues=("ita.1", "ita.2", CL), emblem=0, mark=("SERIE A STANDINGS", "ITALY"), clubs="Italian clubs",
                title={"ita.1": "ITALIAN SERIE A", "ita.2": "ITALIAN SERIE B", CL: "CHAMPIONS LEAGUE"}, flag=("v", [(0, 146, 70), W, (206, 43, 55)]),
                bg=((6, 38, 92), (2, 10, 30)), acc=(0, 146, 70), act=W, sub=(110, 226, 160), ink=(0, 100, 48),
                zones={"ita.1": [((1, 4), "g", "Champions League"), ((5, 6), "b", "Europe"), ((18, 20), "r", "Relegation")], "ita.2": [((1, 2), "g", "Promotion"), ((3, 8), "b", "Play-offs"), ((16, 17), "o", "Play-out"), ((18, 20), "r", "Relegation")]},
