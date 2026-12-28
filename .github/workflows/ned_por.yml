@@ -1,0 +1,34 @@
+name: Liga Portugal + Eredivisie tables (29 Dec)
+on:
+  workflow_dispatch:
+    inputs:
+      test: { description: "true = pictures only, post nothing", default: "true" }
+permissions:
+  contents: write
+concurrency:
+  group: ned-por-${{ inputs.test || 'false' }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt && sudo apt-get install -y fonts-dejavu-core >/dev/null
+      - name: Build and post
+        env:
+          PYTHONUNBUFFERED: "1"
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+        run: python ned_por.py ${{ inputs.test == 'true' && '--test' || '' }}
+      - name: Keep a copy of the pictures
+        if: ${{ always() }}
+        run: |
+          mkdir -p /tmp/p && cp out/np_* /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-ned-por
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm preview && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-ned-por
