@@ -3,6 +3,7 @@ import os, sys
 import standings_post as sp, stadium as S, sp_poster as SP, efl_table as E, sp_fixtures, acl_por_data as X, m30_data as M
 
 E.when_line = lambda ms: f"Updated after all {len(ms)} of Tuesday's games."
+BG = SP._bg      # the Championship picture swaps the background; the Portugal picture needs its own back
 ZN = dict(ucl=2, uel=3, conf=4, po=16, rel=17)
 
 
@@ -12,7 +13,7 @@ def build(p, k, r, ev):
         n = E.nm; a, b, c, d = (n(r[i]) for i in (0, 1, 7, 8))
         txt = [f"{a} {r[0]['pts']} pts, {b} {r[1]['pts']} pts. Who wins the Championship? 👇"] if p == "is" else [f"{c} hold the last play-off place, with {d} next. Who gets it in May? 👇"]
         return (E.render_is if p == "is" else E.render_sp)(r, "", max(x["mp"] for x in r)), cap, [], txt
-    m, oth = M.derby(r, ev); res = X.result(m); top = [f"{q} {x['team']} – {x['pts']} pts" for q, x in zip("🥇🥈🥉", r[:3])]
+    SP._bg = BG; m, oth = M.derby(r, ev); res = X.result(m); top = [f"{q} {x['team']} – {x['pts']} pts" for q, x in zip("🥇🥈🥉", r[:3])]
     if p == "is":
         cap = res + (["", "Also played:"] + [f"• {o}" for o in oth] if oth else []) + ["", "📊 Liga Portugal table (updated after the Lisbon derby)", *top, "", X.lead(r), "", "Who will be champions of Portugal? 👇", "", "#LigaPortugal #Benfica #SportingCP #FCPorto #InfiniteSport"]
         return S.render_standings("por.1", r, sp.fetch_logo, zones=ZN), "\n".join(cap), [], ["Who was the best player in the derby? 👇", "Quem vai ser campeão? 👇"]
