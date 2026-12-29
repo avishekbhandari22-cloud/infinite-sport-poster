@@ -53,7 +53,7 @@ jobs:
                       x = dt.datetime.combine(t.astimezone(tz).date() + dt.timedelta(days=k), dt.time(h, m), tzinfo=tz).astimezone(UTC); out.append((x, mode, wfs))
               return sorted(out)
 
-          fired = set(); first = now() - dt.timedelta(minutes=12)      # a start missed during the hand-over is caught up
+          fired = set(); first = now() - dt.timedelta(minutes=45)      # a start missed during a hand-over or a crash is caught up
           while True:
               n = now(); ev = events(n)
               for x, mode, wfs in ev:
@@ -65,3 +65,13 @@ jobs:
                   say("next:", nxt[1], f"{nxt[0].astimezone(NPT):%a %H:%M} Nepal; a fresh timer takes over before the 6 h limit"); time.sleep(max(0, left - 60)); run("pages_timer.yml"); break
               say("next:", nxt[1], f"at {nxt[0].astimezone(NPT):%a %H:%M} Nepal"); time.sleep(wait + 1)
           EOF
+  revive:
+    # 29 Dec 2026: GitHub lost the machine at 7 pm Nepal and the chain stopped. Now a crash starts a fresh timer by itself.
+    needs: timer
+    if: ${{ failure() && github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in 1 2 3 4 5; do gh workflow run pages_timer.yml --repo "$GITHUB_REPOSITORY" --ref main && exit 0; sleep 30; done; exit 1
