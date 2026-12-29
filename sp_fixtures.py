@@ -144,7 +144,7 @@ def texts(lg, ms, mw, results=False, progress=False):
     span = d1 if d1 == d2 else f"{d1} – {d2}"
     return (f"📅 {name} · {wk} fixtures\n\n🔥 Big game: {bm['h']} vs {bm['a']} · {bm['t'].astimezone(tz):%a %H:%M}\n\n"
             f"{len(ms)} games, {span}. Kick-off times in {zone}.\n\n"
-            f"Who are you backing {'this week' if lg == FX.UCL else 'this weekend'}? 👇\n\n{tag}")
+            f"Who are you backing {'this weekend' if lg != FX.UCL and ms[0]['t'].astimezone(tz).weekday() >= 4 else 'this week'}? 👇\n\n{tag}")
 
 
 def page_key():

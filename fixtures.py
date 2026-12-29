@@ -289,7 +289,7 @@ def texts(lg, ms, results=False, progress=False, mw=None):
     bt = bm["t"].astimezone(tz).strftime("%a %H:%M")
     cap = (f"📅 {name} matchweek fixtures\n\n{len(ms)} games from {d1} to {d2} (kick-off times in {zone}).\n"
            f"🔥 Game of the week: {bm['h']} vs {bm['a']} ({bt})\n\n"
-           f"Who are you backing {'this week' if lg == UCL else 'this weekend'}? Drop your predictions 👇\n{HASH[lg]} #InfiniteSport")
+           f"Who are you backing {'this weekend' if lg != UCL and ms[0]['t'].astimezone(tz).weekday() >= 4 else 'this week'}? Drop your predictions 👇\n{HASH[lg]} #InfiniteSport")
     langs = [l for l in (sp.LOCAL_LANG.get(lg),) if l]
     langs = list(dict.fromkeys(langs))
     com = [(l, LOC[l].format(lg=LGNAME.get(l, {}).get(lg, name), n=len(ms), h=bm["h"], a=bm["a"])) for l in langs]
