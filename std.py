@@ -512,6 +512,7 @@ def daily(now, only, dry, slot=0):
     tz = tz0(); ok = True; loc = now.astimezone(tz)
     if slot:
         w = (loc.replace(hour=SLOT[slot][0], minute=SLOT[slot][1], second=0, microsecond=0) - loc).total_seconds()
+        if w > 3 * 3600: print("a start left over from another slot - nothing to do"); return True
         if w > 0: print(f"waiting {w / 60:.0f} minutes"); time.sleep(w)
         elif w < -4 * 3600: print("too late for today's slot"); return True
         now = dt.datetime.now(UTC); loc = now.astimezone(tz)
