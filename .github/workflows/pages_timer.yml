@@ -1,0 +1,67 @@
+name: League pages timer
+# GitHub starts scheduled runs hours late or not at all (28 Dec 2026: 10-11 h late). This job stays alive around the clock,
+# starts the posters of the league pages at the right minute and hands over to a fresh run before the 6 h job limit.
+# Pages: Premier League Table - England (plt), Turkish Süper Lig (tsl), La Liga / Bundesliga / Serie A Standings (std).
+# The posters remember what they posted, so an extra start never posts anything twice. Their own schedules stay as a backup.
+on:
+  schedule:
+    - cron: "26 1-23/3 * * *"     # restarts the chain if it ever breaks (extra copies just queue)
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: pages-timer
+  cancel-in-progress: false
+jobs:
+  timer:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    steps:
+      - name: Start the posters on time
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'EOF'
+          import datetime as dt, os, subprocess, time
+          from zoneinfo import ZoneInfo
+          UTC, CET, NPT = ZoneInfo("UTC"), ZoneInfo("Europe/Madrid"), ZoneInfo("Asia/Kathmandu")
+          START = time.time(); LIMIT = 5 * 3600 + 40 * 60; ALL = ("plt.yml", "tsl.yml", "std.yml")
+          PLAN = [(UTC, 4, 5, "fixtures10", ALL),                                                    # 10:00 am Nepal fixtures (the poster waits for the minute)
+                  (UTC, 17, 20, "night", ALL), (UTC, 19, 50, "night", ALL), (UTC, 21, 40, "night", ALL),   # tables after the games, out by 4:15 am Nepal
+                  (UTC, 22, 52, "check", ALL),                                                       # 5:00 am Nepal check
+                  (CET, 12, 20, "daily1", ("std.yml",)), (CET, 12, 50, "daily1", ("std.yml",)),      # no game today: 12:30 and 19:00 in Spain, Germany and Italy
+                  (CET, 18, 50, "daily2", ("std.yml",)), (CET, 19, 20, "daily2", ("std.yml",))]
+          now = lambda: dt.datetime.now(UTC)
+          say = lambda *a: print(f"{now().astimezone(NPT):%a %d %b %H:%M:%S} Nepal", *a, flush=True)
+
+          def run(wf, **inputs):
+              cmd = ["gh", "workflow", "run", wf, "--repo", os.environ["REPO"], "--ref", "main"]
+              for k, v in inputs.items(): cmd += ["-f", f"{k}={v}"]
+              say("start", wf, inputs)
+              for i in range(4):
+                  if subprocess.run(cmd).returncode == 0: return True
+                  time.sleep(15)
+              say("COULD NOT START", wf); return False
+
+          def events(t):
+              out = []
+              for tz, h, m, mode, wfs in PLAN:
+                  for k in (-1, 0, 1):
+                      x = dt.datetime.combine(t.astimezone(tz).date() + dt.timedelta(days=k), dt.time(h, m), tzinfo=tz).astimezone(UTC); out.append((x, mode, wfs))
+              return sorted(out)
+
+          fired = set(); first = now() - dt.timedelta(minutes=12)      # a start missed during the hand-over is caught up
+          while True:
+              n = now(); ev = events(n)
+              for x, mode, wfs in ev:
+                  if first <= x <= n and (x, mode) not in fired:
+                      fired.add((x, mode))
+                      for wf in wfs: run(wf, mode=mode, dry_run="false")
+              nxt = next(e for e in ev if e[0] > now()); wait = (nxt[0] - now()).total_seconds(); left = LIMIT - (time.time() - START)
+              if wait > left:
+                  say("next:", nxt[1], f"{nxt[0].astimezone(NPT):%a %H:%M} Nepal; a fresh timer takes over before the 6 h limit"); time.sleep(max(0, left - 60)); run("pages_timer.yml"); break
+              say("next:", nxt[1], f"at {nxt[0].astimezone(NPT):%a %H:%M} Nepal"); time.sleep(wait + 1)
+          EOF

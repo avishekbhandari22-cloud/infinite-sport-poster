@@ -28,7 +28,7 @@ jobs:
       matrix:
         page: ${{ fromJSON((inputs.page == '' || inputs.page == null || inputs.page == 'all') && '["es","de","it"]' || format('["{0}"]', inputs.page)) }}
     concurrency:
-      group: std-${{ matrix.page }}${{ contains(fromJSON('["7 9 * * *","26 10 * * *","9 15 * * *","34 16 * * *"]'), github.event.schedule) && '-daily' || '' }}
+      group: std-${{ matrix.page }}${{ (contains(inputs.mode || '', 'daily') || contains(fromJSON('["7 9 * * *","26 10 * * *","9 15 * * *","34 16 * * *"]'), github.event.schedule)) && '-daily' || '' }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 350
