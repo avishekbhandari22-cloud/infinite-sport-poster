@@ -19,3 +19,4 @@
 2026-W53 eng.1 mw18-midweek
 2026-W53 eng.1 progress Wed
 2026-W53 esp.1
+2026-W53 fra.1
