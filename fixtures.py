@@ -47,10 +47,31 @@ def nm(t):
     return ALIAS.get(n, n)
 
 
+def same_round(lg, ms):
+    """All games of the matchweek that the latest finished game belongs to, or None when the numbers do not add up (then the old way is used)."""
+    try:
+        if lg == UCL or not any(m["score"] for m in ms): return None
+        mp = {}
+        for r in sp.parse_standings(sp.http_json(sp.ESPN.format(lg=lg)))[0]["rows"]:
+            for key in (r.get("team"), r.get("full")):
+                if key: mp[ALIAS.get(key, key)] = r["mp"]
+        no = {}
+        for t in {x for m in ms for x in (m["h"], m["a"])}:
+            g = [m for m in ms if t in (m["h"], m["a"])]
+            for j, m in enumerate(sorted((m for m in g if m["score"]), key=lambda m: m["t"], reverse=True)): no.setdefault(id(m), []).append(mp[t] - j)
+            for j, m in enumerate(sorted((m for m in g if not m["score"]), key=lambda m: m["t"])): no.setdefault(id(m), []).append(mp[t] + 1 + j)
+        cur = max(no[id(max((m for m in ms if m["score"]), key=lambda m: m["t"]))])
+        rnd = sorted((m for m in ms if max(no[id(m)]) == cur), key=lambda m: m["t"]); clubs = [x for m in rnd for x in (m["h"], m["a"])]
+        print(f"[{lg}] matchweek {cur}: {len(rnd)} games")
+        return rnd if len(clubs) == len(set(clubs)) and len(rnd) >= 5 else None
+    except Exception as e:
+        print(f"[{lg}] matchweek by number not possible ({type(e).__name__}: {e})", file=sys.stderr); return None
+
+
 def progress_round(lg, now):
     """This matchweek so far: finished games with their score, the rest with their kick-off time."""
     evs, seen = [], set()
-    for k in range(-4, 4):
+    for k in range(-5, 6):
         day = (now + dt.timedelta(days=k)).strftime("%Y%m%d")
         try:
             for ev in sp.http_json(sp.ESPN_SB.format(lg=lg, d=day)).get("events", []):
@@ -67,6 +88,8 @@ def progress_round(lg, now):
         ms.append(dict(t=t, h=nm(hc["team"]), a=nm(wc["team"]), hl=hc["team"].get("logo"), al=wc["team"].get("logo"),
                        score=f"{hc.get('score', '?')} - {wc.get('score', '?')}" if state == "post" else None,
                        tbd=c["status"]["type"].get("detail", "").upper().startswith("TBD")))
+    rnd = same_round(lg, ms)      # 30 Dec 2026: midweek rounds (two rounds within a few days) are told apart by matchweek number
+    if rnd: return rnd[:18]
     # this round = going back from the latest game, every team plays once; a team seen again belongs to the previous round
     ms = [m for m in ms if m["t"] <= now + dt.timedelta(days=3)]
     ms.sort(key=lambda m: m["t"], reverse=True)
