@@ -284,7 +284,7 @@ def texts(lg, ms, results=False, progress=False, mw=None):
     if progress:
         done = [m for m in ms if m.get("score")]; left = [m for m in ms if not m.get("score")]
         wk = f"matchweek {mw}" if mw else "this matchweek"
-        cap = f"⚽ {name} {wk} so far\n\n" + "\n".join(f"{m['h']} {m['score']} {m['a']}" for m in done)
+        cap = f"⚽ {name} {wk} {'so far' if left else 'results'}\n\n" + "\n".join(f"{m['h']} {m['score']} {m['a']}" for m in done)
         if left:
             cap += "\n\n⏳ Still to play:\n" + "\n".join(
                 f"{m['h']} vs {m['a']} ({m['t'].astimezone(tz):%a %H:%M})" for m in left) + f"\n(times in {zone})"
@@ -333,6 +333,8 @@ def main():
         ms = progress_round(a.lg, now)
         if not ms or not any(m.get("score") for m in ms):
             print(f"[{a.lg}] no finished games in this matchweek yet"); return
+        if now.astimezone(ZoneInfo("Asia/Kathmandu")).weekday() in (2, 3, 4) and not any(m.get("score") and now - m["t"] < dt.timedelta(hours=24) for m in ms):
+            print(f"[{a.lg}] no games last night - no midweek update"); return      # 30 Dec 2026 (Amisha): Wed-Fri mornings only after a midweek round
         mw = matchweek(a.lg, ms, progress=True)
         img = render(a.lg, ms, mw, progress=True); cap, com = texts(a.lg, ms, progress=True, mw=mw)
         os.makedirs("out", exist_ok=True); img.save(f"out/{a.lg}_progress.png")

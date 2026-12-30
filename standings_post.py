@@ -675,6 +675,7 @@ def multipart(fields, files):
     for k, v in fields.items():
         body.write(f"--{b}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode())
     for k, (fn, data, ct) in files.items():
+        if data[:2] == b"\xff\xd8": fn, ct = "table.jpg", "image/jpeg"
         body.write(f"--{b}\r\nContent-Disposition: form-data; name=\"{k}\"; filename=\"{fn}\"\r\nContent-Type: {ct}\r\n\r\n".encode())
         body.write(data)
         body.write(b"\r\n")
@@ -741,19 +742,13 @@ def cross_engage(post_id, lg):
 
 
 def to_png(img):
-    """Facebook-ready PNG: exactly 1080 wide (FB's own size, so it doesn't resize it again),
-    sharpened after the HD downscale, and kept under 1 MB so FB keeps it as PNG instead of JPEG."""
+    """Picture bytes for Facebook. 30 Dec 2026 (Amisha: "not HD on mobile"): the biggest size Facebook keeps (2048 px on the long side)
+    at high quality, instead of 1080 px wide - phones have sharper screens than that and people zoom in on tables."""
     from PIL import ImageFilter
-    img = img.convert("RGB")
-    if img.width > 1080:
-        img = img.resize((1080, round(img.height * 1080 / img.width)), Image.LANCZOS)
-        img = img.filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
-    b = io.BytesIO()
-    img.save(b, "PNG", compress_level=9)
-    if b.tell() > 990_000:
-        b = io.BytesIO()
-        img.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(b, "PNG", compress_level=9)
-    return b.getvalue()
+    img = img.convert("RGB"); k = 2048 / max(img.size)
+    if k < 1:
+        img = img.resize((round(img.width * k), round(img.height * k)), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.0, percent=45, threshold=2))
+    b = io.BytesIO(); img.save(b, "JPEG", quality=96, subsampling=0, optimize=True); return b.getvalue()
 
 
 # ----------------------------------------------------------------- main
