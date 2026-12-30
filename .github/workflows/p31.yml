@@ -1,0 +1,70 @@
+name: Liga Portugal table + Premier League matchweek (31 Dec)
+# One-off (Amisha, 30 Dec 2026). por = Liga Portugal table after Estoril v Alverca (about 4 am Nepal); pl = Premier League matchweek preview at 9:30 am Nepal.
+# Waits in steps under the 6 h job limit; a crash while waiting starts a fresh wait. Nothing is posted twice.
+on:
+  workflow_dispatch:
+    inputs:
+      task: { description: "por, pl or test (pictures only, posts nothing)", default: "test" }
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: p31-${{ inputs.task }}
+  cancel-in-progress: false
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    outputs: { go: "${{ steps.w.outputs.go }}" }
+    steps:
+      - id: w
+        env: { GH_TOKEN: "${{ github.token }}", TASK: "${{ inputs.task }}" }
+        run: |
+          case "$TASK" in por) T="2026-12-30 22:00:00";; pl) T="2026-12-31 03:44:30";; *) echo "go=yes" >> "$GITHUB_OUTPUT"; exit 0;; esac
+          S=$(( $(date -u -d "$T" +%s) - $(date -u +%s) )); echo "waiting $S s"
+          if [ $S -gt 18000 ]; then
+            N=$(( S - 7200 )); [ $N -gt 18000 ] && N=18000; sleep $N
+            for i in 1 2 3 4 5; do gh workflow run p31.yml --repo "$GITHUB_REPOSITORY" --ref main -f task="$TASK" && exit 0; sleep 20; done; exit 1
+          fi
+          [ $S -gt 0 ] && sleep $S; echo "go=yes" >> "$GITHUB_OUTPUT"
+  revive:
+    needs: wait
+    if: ${{ failure() && inputs.task != 'test' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in 1 2 3 4 5; do gh workflow run p31.yml --repo "$GITHUB_REPOSITORY" --ref main -f task="${{ inputs.task }}" && exit 0; sleep 30; done; exit 1
+  pl:
+    needs: wait
+    if: ${{ needs.wait.outputs.go == 'yes' && inputs.task == 'pl' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in 1 2 3 4 5; do gh workflow run fixtures.yml --repo "$GITHUB_REPOSITORY" --ref main -f leagues=eng.1 -f mode=fixtures -f dry_run=false && exit 0; sleep 20; done; exit 1
+  por:
+    needs: wait
+    if: ${{ needs.wait.outputs.go == 'yes' && inputs.task != 'pl' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt && sudo apt-get install -y fonts-dejavu-core >/dev/null
+      - name: Build and post
+        env:
+          PYTHONUNBUFFERED: "1"
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+        run: python p31.py ${{ inputs.task == 'test' && '--test' || '' }}
+      - name: Keep a copy of the pictures
+        if: ${{ always() }}
+        run: |
+          mkdir -p /tmp/p && cp out/p31_* /tmp/p/ && cd /tmp/p && git init -q && git checkout -q -b preview-p31
+          git config user.name "poster-bot"; git config user.email "poster-bot@users.noreply.github.com"
+          git add -A && git commit -qm preview && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-p31
