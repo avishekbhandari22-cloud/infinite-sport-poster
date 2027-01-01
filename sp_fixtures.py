@@ -168,6 +168,7 @@ def main():
             print(f"[{a.lg}] no finished games in this matchweek yet"); return
     else:
         ms = FX.fixtures(a.lg, now, a.results)
+        if not a.results and ms and not FX.whole_round(a.lg, ms, now): return
         if not ms:
             print(f"[{a.lg}] nothing to post"); return
     mw = FX.matchweek(a.lg, ms, a.results, a.progress)

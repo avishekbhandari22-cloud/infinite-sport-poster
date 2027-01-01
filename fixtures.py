@@ -114,7 +114,7 @@ def progress_round(lg, now):
 def fixtures(lg, now, results=False):
     """Upcoming matches (or, with results=True, matches finished in the last ~2 days, with scores)."""
     evs, seen = [], set()
-    for k in (range(-2, 1) if results else range(8)):  # one day at a time (ESPN refuses long date ranges)
+    for k in (range(-2, 1) if results else range(12)):  # one day at a time (ESPN refuses long date ranges)
         day = (now + dt.timedelta(days=k)).strftime("%Y%m%d")
         try:
             for ev in sp.http_json(sp.ESPN_SB.format(lg=lg, d=day)).get("events", []):
@@ -151,6 +151,15 @@ def fixtures(lg, now, results=False):
         if m["t"] <= end and not teams & {m["h"], m["a"]}:
             teams |= {m["h"], m["a"]}; out.append(m)
     return out[:18 if lg == UCL else 12]
+
+
+def whole_round(lg, ms, now):
+    """1 Jan 2027: a Bundesliga preview went out with 1 game of 9, a week early. A weekly preview is posted only when
+    the round starts within 6.5 days and (nearly) all its games are known."""
+    if lg == UCL or not ms: return bool(ms)
+    ok = len(ms) >= 7 and ms[0]["t"] - now <= dt.timedelta(days=6.5)
+    if not ok: print(f"[{lg}] not a full matchweek for this week ({len(ms)} games, first {ms[0]['t']:%d %b}) - nothing sent")
+    return ok
 
 
 def render(lg, ms, mw=None, results=False, progress=False):
@@ -343,6 +352,7 @@ def main():
     ms = fixtures(a.lg, now, a.results)
     if not ms:
         print(f"[{a.lg}] no {'recent results' if a.results else 'upcoming fixtures'} found"); return
+    if not a.results and not whole_round(a.lg, ms, now): return
     img = render(a.lg, ms, matchweek(a.lg, ms, a.results), a.results); cap, com = texts(a.lg, ms, a.results)
     os.makedirs("out", exist_ok=True); img.save(f"out/{a.lg}_{'results' if a.results else 'fixtures'}.png")
     print(f"[{a.lg}] {len(ms)} fixtures\n{cap}\n" + "\n".join(f"[{l}] {t}" for l, t in com))
