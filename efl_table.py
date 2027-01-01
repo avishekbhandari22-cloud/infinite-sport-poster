@@ -16,13 +16,22 @@ nm = lambda r: ALIAS.get(r.get("full") or r["team"], r["team"])
 LOGO = None  # league logo, set in main()
 
 DAY = os.environ.get("EFL_DATE") or ""   # e.g. 20261226 for the scheduled 4 am post
+BASE = int(os.environ.get("EFL_BASE") or 24 * 22)   # club games in the table before the day (24 clubs x games each); 24*24 = 576 on 1 Jan 2027
+POST_AT = os.environ.get("POST_AT") or ""   # e.g. 2027-01-01T18:45:00Z: wait until then, then load the table and post
+DN = {"1226": "Boxing Day", "0101": "New Year's Day"}.get(DAY[4:], "")
+
+
+def wait_until():
+    if not POST_AT: return
+    t = dt.datetime.fromisoformat(POST_AT.replace("Z", "+00:00")); w = (t - dt.datetime.now(dt.timezone.utc)).total_seconds()
+    print(f"waiting {int(max(0, w))} s for {POST_AT}"); time.sleep(max(0, w))
 
 
 def fresh_rows(load, tries=7):
     """Scheduled post: wait until the table already includes the day's finished games, otherwise do not post."""
     for i in range(tries):
         rows, evs = load(); done = sum(bool(e["competitions"][0]["status"]["type"].get("completed")) for e in evs)
-        if not DAY or (done and sum(r["mp"] for r in rows) >= 24 * 22 + 2 * done): return rows, evs
+        if not DAY or (done and sum(r["mp"] for r in rows) >= BASE + 2 * done): return rows, evs
         print(f"table not updated yet ({done} finished, {sum(r['mp'] for r in rows)} games counted)")
         if i < tries - 1: time.sleep(300)
     sys.exit("table still not updated - not posting")
@@ -33,6 +42,7 @@ def already(page, tok):
     if not DAY: return False
     import urllib.parse, urllib.request, json
     since = f"{DAY[:4]}-{DAY[4:6]}-{DAY[6:]}T21:00:00"
+    if POST_AT: since = (dt.datetime.fromisoformat(POST_AT.replace("Z", "+00:00")) - dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%S")
     try:
         q = urllib.parse.urlencode(dict(fields="message,created_time", limit=15, access_token=tok))
         with urllib.request.urlopen(f"https://graph.facebook.com/v21.0/{page}/posts?{q}", timeout=30) as r: data = json.load(r)["data"]
@@ -117,16 +127,18 @@ def today(evs):
     for ev in evs:
         c = ev["competitions"][0]; h = next(x for x in c["competitors"] if x["homeAway"] == "home"); a = next(x for x in c["competitors"] if x["homeAway"] == "away")
         n = lambda t: ALIAS.get(t["team"].get("displayName"), t["team"].get("shortDisplayName"))
-        out.append(dict(h=n(h), a=n(a), hs=h.get("score"), as_=a.get("score"), st="post" if c["status"]["type"].get("completed") else "pre", t=ev["date"][11:16], g="; ".join(x for x in (scorers(c, str(h["team"]["id"])), scorers(c, str(a["team"]["id"]))) if x)))
+        out.append(dict(h=n(h), a=n(a), hs=h.get("score"), as_=a.get("score"), st="post" if c["status"]["type"].get("completed") else ("in" if c["status"]["type"].get("state") == "in" else "pre"), clk=c["status"].get("displayClock") or "", t=ev["date"][11:16], g="; ".join(x for x in (scorers(c, str(h["team"]["id"])), scorers(c, str(a["team"]["id"]))) if x)))
     return out
 
 
 def when_line(ms):
-    done = [m for m in ms if m["st"] == "post"]
+    done = [m for m in ms if m["st"] == "post"]; live = [m for m in ms if m["st"] == "in"]; d = f" {DN}" if DN else ""
     if not ms: return ""
-    if not done: return f"This is the table before today's {len(ms)} Boxing Day games."
-    if len(done) == len(ms): return f"Updated after all {len(ms)} Boxing Day games."
-    return f"Updated after {len(done)} of today's {len(ms)} Boxing Day games."
+    if not done: return f"This is the table before today's {len(ms)}{d} games."
+    if len(done) == len(ms): return f"Updated after all {len(ms)}{d} games."
+    t = f"Updated after {len(done)} of today's {len(ms)}{d} games."
+    if live: t += " Still being played: " + ", ".join(f"{m['h']} v {m['a']}" for m in live) + "."
+    return t
 
 
 def lead_line(r):
@@ -150,13 +162,14 @@ def caption(page, r, ms):
 def main():
     global LOGO
     ap = argparse.ArgumentParser(); ap.add_argument("--page", required=True, choices=["is", "sp"]); ap.add_argument("--dry-run", action="store_true"); a = ap.parse_args()
-    rows, evs = fresh_rows(load)
+    wait_until(); rows, evs = fresh_rows(load)
     if len(rows) != 24: sys.exit(f"expected 24 clubs, got {len(rows)} - not posting")
     LOGO = sp.fetch_logo(S.LEAGUE_LOGO.format(id=24), 500); ms = today(evs); mw = max(r["mp"] for r in rows)
     for r in rows: print(r["pos"], r["full"], r["mp"], r["gd"], r["pts"])
     print([(m["h"], m["a"], m["st"], m["t"]) for m in ms])
     f = render_is if a.page == "is" else render_sp
-    if not DAY and [m for m in ms if m["st"] == "post"] and sum(r["mp"] for r in rows) < 24 * 22 + 2 * len([m for m in ms if m["st"] == "post"]): sys.exit("table not updated yet")
+    if not DAY and [m for m in ms if m["st"] == "post"] and sum(r["mp"] for r in rows) < BASE + 2 * len([m for m in ms if m["st"] == "post"]): sys.exit("table not updated yet")
+    print("games counted:", sum(r["mp"] for r in rows), "base:", BASE, "finished today:", sum(m["st"] == "post" for m in ms), "live:", [(m["h"], m["a"], m["hs"], m["as_"], m["clk"]) for m in ms if m["st"] == "in"])
     main_ = f(rows, "", mw); cap = caption(a.page, rows, ms); print(cap)
     os.makedirs("out", exist_ok=True); p1 = sp.to_png(main_)
     open(f"out/efl_{a.page}_main.png", "wb").write(p1)
