@@ -4,6 +4,9 @@ on:
     inputs:
       pages: { description: "is, sp or both separated by a space", default: "is sp" }
       dry_run: { description: "true = build only, do not post", default: "true" }
+      date: { description: "day of the games, e.g. 20270101 (empty = today)", default: "" }
+      post_at: { description: "wait until this UTC time, then build and post, e.g. 2027-01-01T18:45:00Z (empty = now)", default: "" }
+      base: { description: "club games in the table before the day (24 x games each)", default: "576" }
 permissions:
   contents: write
 concurrency:
@@ -14,7 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 170
     env:
-      EFL_DATE: ${{ github.event_name == 'schedule' && '20261226' || '' }}
+      EFL_DATE: ${{ github.event_name == 'schedule' && '20261226' || inputs.date }}
+      POST_AT: ${{ inputs.post_at }}
+      EFL_BASE: ${{ inputs.base }}
       BACKUP: ${{ github.event.schedule == '41 21 26 12 *' }}
     steps:
       - name: Wait for 4:00 am Nepal time
