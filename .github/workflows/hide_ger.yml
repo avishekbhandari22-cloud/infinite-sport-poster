@@ -1,0 +1,17 @@
+name: Hide the broken Bundesliga preview (1 Jan)
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_PAGE_ID_SP: ${{ secrets.FB_PAGE_ID_SP }}
+          FB_PAGE_TOKEN_SP: ${{ secrets.FB_PAGE_TOKEN_SP }}
+        run: python hide_ger.py
