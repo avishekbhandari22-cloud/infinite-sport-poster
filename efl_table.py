@@ -27,11 +27,13 @@ def wait_until():
     print(f"waiting {int(max(0, w))} s for {POST_AT}"); time.sleep(max(0, w))
 
 
-def fresh_rows(load, tries=7):
-    """Scheduled post: wait until the table already includes the day's finished games, otherwise do not post."""
+def fresh_rows(load, tries=int(os.environ.get("EFL_TRIES") or 7)):
+    """Scheduled post: wait until the table already includes the day's finished games, otherwise do not post.
+    EFL_ALL=true: also wait until every game of the day is finished (Amisha, 1 Jan: post once Burnley v Sheffield Utd is over)."""
     for i in range(tries):
         rows, evs = load(); done = sum(bool(e["competitions"][0]["status"]["type"].get("completed")) for e in evs)
-        if not DAY or (done and sum(r["mp"] for r in rows) >= BASE + 2 * done): return rows, evs
+        alldone = os.environ.get("EFL_ALL") != "true" or done == len(evs)
+        if not DAY or (done and alldone and sum(r["mp"] for r in rows) >= BASE + 2 * done): return rows, evs
         print(f"table not updated yet ({done} finished, {sum(r['mp'] for r in rows)} games counted)")
         if i < tries - 1: time.sleep(300)
     sys.exit("table still not updated - not posting")
