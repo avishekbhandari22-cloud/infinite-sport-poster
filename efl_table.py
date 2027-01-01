@@ -146,12 +146,23 @@ def lead_line(r):
     return f"{nm(r[0])} lead by {g} point{'s' if g != 1 else ''}." if g else f"{nm(r[0])} and {nm(r[1])} are level on {r[0]['pts']} points."
 
 
+def top_result(r, done):
+    """Opening line (Amisha: captions open with the day's result, top club's game first)."""
+    if not done: return ""
+    pos = {nm(x): x["pos"] for x in r}; m = min(done, key=lambda m: min(pos.get(m["h"], 99), pos.get(m["a"], 99)))
+    hs, as_ = int(m["hs"]), int(m["as_"])
+    if hs == as_: return f"⚽ {m['h']} and {m['a']} drew {hs}-{as_}."
+    w, l, a, b = (m["h"], m["a"], hs, as_) if hs > as_ else (m["a"], m["h"], as_, hs)
+    return f"⚽ {w} beat {l} {a}-{b}" + (" away" if w == m["a"] else "") + "."
+
+
 def caption(page, r, ms):
     done = [m for m in ms if m["st"] == "post"]; gl = lambda m, l, r: f"{l}{m['g']}{r}" if m["g"] else ""
     po = ", ".join(nm(x) for x in r[2:8]); rel = ", ".join(nm(x) for x in r[21:24])
     if page == "is":
+        lead = top_result(r, done)
         res = "\n".join(f"⚽ {m['h']} {m['hs']}-{m['as_']} {m['a']}{gl(m, ' (', ')')}" for m in done)
-        return (f"🏆 EFL Championship table\n\n{nm(r[0])} are top on {r[0]['pts']} points, with {nm(r[1])} second on {r[1]['pts']}.\n{when_line(ms)}\n\n"
+        return (f"🏆 EFL Championship table\n\n" + (f"{lead}\n\n" if lead else "") + f"{nm(r[0])} are top on {r[0]['pts']} points, with {nm(r[1])} second on {r[1]['pts']}.\n{when_line(ms)}\n\n"
                 f"⬆️ Automatic promotion places: {nm(r[0])}, {nm(r[1])}\n🔵 Play-off places (3rd to 8th this season): {po}\n🔻 Bottom three: {rel}\n\n"
                 + (f"Today's results:\n{res}\n\n" if res else "") + "Who is going up to the Premier League?\n\n#EFL #Championship #InfiniteSport")
     res = "\n".join(f"▪️ {m['h']} {m['hs']}–{m['as_']} {m['a']}{gl(m, ' | ', '')}" for m in done)
