@@ -4,7 +4,8 @@
   check      5:00 am Nepal: posts anything that was missed and checks that the posts are really on the page
 Player photos: plt_players/<club>.jpg|png (liverpool.jpg, man-city.png, liverpool-2.jpg ...), supplied by Amisha.
 No photo for a club = its big crest is drawn instead. Nothing is ever downloaded for this.
-  python plt.py tables|night|check|fixtures|demo [--only eng.1,eng.2,uefa.champions] [--dry-run] [--force]"""
+  progress   matchweek so far (finished scores + kick-off times of the rest), run by hand
+  python plt.py tables|night|check|fixtures|progress|demo [--only eng.1,eng.2,uefa.champions] [--dry-run] [--force]"""
 import argparse, datetime as dt, glob, json, os, random, re, subprocess, sys, time, unicodedata, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
@@ -210,10 +211,11 @@ def draw_table(lg, rows, club, hot=(), res=None):
     return im.convert("RGB")
 
 
-def draw_fixtures(lg, ms, mw, hot=()):
+def draw_fixtures(lg, ms, mw, hot=(), progress=False):
     im = Image.new("RGBA", (s(W), s(H)), (0, 0, 0, 255)); emblem(im, lg, 100, 92, 148); d = ImageDraw.Draw(im); tz, zl = ZoneInfo(FX.TZ[lg][0]), FX.zone_label(lg, ms[0]["t"])
     t = NAME[lg].upper(); d.text((s(196), s(66)), t, font=fit(d, t, BC, 88, 850), fill=WHITE, anchor="lm")
-    d.text((s(198), s(136)), f"{'MATCHDAY' if lg == CL else 'MATCHWEEK'} {mw} FIXTURES" if mw else "THIS WEEK'S FIXTURES", font=BC(50), fill=YEL, anchor="lm")
+    if progress: d.text((s(198), s(136)), (f"MATCHWEEK {mw} " if mw else "THIS MATCHWEEK ") + ("SO FAR" if any(not m.get("score") for m in ms) else "RESULTS"), font=BC(50), fill=YEL, anchor="lm")
+    else: d.text((s(198), s(136)), f"{'MATCHDAY' if lg == CL else 'MATCHWEEK'} {mw} FIXTURES" if mw else "THIS WEEK'S FIXTURES", font=BC(50), fill=YEL, anchor="lm")
     d.text((s(1054), s(184)), f"Kick-off times: {zl}", font=BB(26), fill=(200, 200, 205), anchor="rm")
     if hot: d.text((s(26), s(184)), "Premier League clubs in yellow", font=BB(26), fill=YEL, anchor="lm")
     days = []
@@ -231,8 +233,13 @@ def draw_fixtures(lg, ms, mw, hot=()):
                 crest(im, u, x, cy, min(112, rh * .74), n); d = ImageDraw.Draw(im); f = fit(d, n, BC, z, 415 - cw); d.text((s(tx), s(cy)), n, font=f, fill=YEL if o else WHITE, anchor=a)
                 if o:
                     b = d.textbbox((s(tx), s(cy)), n, font=f, anchor=a); uy = min(b[3] + s(4), s(y + rh - 5)); d.line([(b[0], uy), (b[2], uy)], fill=YEL, width=s(3))
-            bh = min(68, rh * .70); d.rounded_rectangle([s(470), s(cy - bh / 2), s(610), s(cy + bh / 2)], s(8), fill=WHITE)
-            d.text((s(540), s(cy)), "TBC" if m["tbd"] else f"{m['t'].astimezone(tz):%H:%M}", font=BC(bh * .80), fill=(0, 0, 0), anchor="mm")
+            bh = min(68, rh * .70)
+            if m.get("score"):      # finished game (matchweek so far): yellow score box
+                d.rounded_rectangle([s(470), s(cy - bh / 2), s(610), s(cy + bh / 2)], s(8), fill=YEL)
+                d.text((s(540), s(cy)), m["score"].replace(" - ", "-"), font=BC(bh * .80), fill=(0, 0, 0), anchor="mm")
+            else:
+                d.rounded_rectangle([s(470), s(cy - bh / 2), s(610), s(cy + bh / 2)], s(8), fill=WHITE)
+                d.text((s(540), s(cy)), "TBC" if m["tbd"] else f"{m['t'].astimezone(tz):%H:%M}", font=BC(bh * .80), fill=(0, 0, 0), anchor="mm")
             d.line([(s(16), s(y + rh)), (s(1064), s(y + rh))], fill=(80, 80, 84), width=s(1)); y += rh
         y += 4
     mark(im); return im.convert("RGB")
@@ -269,6 +276,41 @@ def cap_fix(lg, ms, mw, hot):
         out = [(f"⭐ Champions League Matchday {mw}" if mw else "⭐ Champions League this week") + (": the Premier League clubs in action" if e else ""), ""] + [f"• {f(m)}" for m in (e or ms)] + ["", f"{len(ms)} games in total."]
     else: out = [f"📅 {NAME[lg]}" + (f" Matchweek {mw}" if mw else "") + " fixtures", ""] + [f"• {f(m)}" for m in ms]
     return "\n".join(out + [f"Kick-off times in {FX.zone_label(lg, ms[0]['t'])}.", "", "Your score predictions? 👇", "", TAG[lg]])
+
+
+TOP = ("Arsenal", "Manchester City", "Liverpool", "Chelsea", "Manchester United")
+
+
+def cap_prog(lg, ms, mw):
+    """Matchweek so far (Amisha, 2 Jan 2027): opens with a top club's result (else the first result), then the rest, then the games still to play."""
+    tz = ZoneInfo(FX.TZ[lg][0]); done = [m for m in ms if m.get("score")]; left = [m for m in ms if not m.get("score")]
+    done.sort(key=lambda m: (0 if {m["h"], m["a"]} & set(TOP) else 1, m["t"]))
+    def res(m):
+        hs, as_ = (int(x) for x in m["score"].split(" - "))
+        if hs == as_: return f"🤝 {m['h']} {hs}-{as_} {m['a']}"
+        w, l = (m["h"], m["a"]) if hs > as_ else (m["a"], m["h"]); return f"🔥 {w} beat {l} {max(hs, as_)}-{min(hs, as_)}"
+    wk = f"Matchweek {mw}" if mw else "This matchweek"
+    out = [res(done[0]), "", f"⚽ {NAME[lg]} {wk} {'so far' if left else 'results'}"]
+    if done[1:]: out += ["", "Other results:"] + [f"• {m['h']} {m['score'].replace(' - ', '-')} {m['a']}" for m in done[1:]]
+    if left: out += ["", "⏳ Still to play:"] + [f"• {m['h']} vs {m['a']} – {m['t'].astimezone(tz):%a} " + ("TBC" if m["tbd"] else f"{m['t'].astimezone(tz):%H:%M}") for m in left] + [f"Kick-off times in {FX.zone_label(lg, left[0]['t'])}."]
+    out += ["", "Your score predictions? 👇" if left else "Which result surprised you most? 👇", "", TAG[lg]]
+    return "\n".join(out)
+
+
+def progress(only, dry, force=False):
+    now = dt.datetime.now(UTC); ok = True
+    for lg in only:
+        if lg == CL: continue
+        try:
+            ms = FX.progress_round(lg, now)
+            if not ms or not any(m.get("score") for m in ms): print(f"[{lg}] no finished games in this matchweek yet"); continue
+            mw = FX.matchweek(lg, ms, progress=True)
+            L = lambda n: nm(ALIAS.get(n, n), n); ms = [dict(m, h=L(m["h"]), a=L(m["a"])) for m in ms]
+            k = f"progress {lg} {now.astimezone(ZoneInfo('Asia/Kathmandu')):%Y-%m-%d}" + (" again" if force else "")
+            if not force and k in state(): print(f"[{lg}] {k} already posted"); continue
+            ok &= publish(k, draw_fixtures(lg, ms, mw, progress=True), cap_prog(lg, ms, mw), dry)
+        except Exception as e: ok = False; print(f"[{lg}] ERROR: {type(e).__name__}: {str(e)[:200]}")
+    return ok
 
 
 # ---------------------------------------------------------------- posting
@@ -497,7 +539,7 @@ def demo(now):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("mode", choices=["tables", "night", "check", "fixtures", "fixtures10", "demo", "key", "showcase"]); ap.add_argument("--only", default=",".join(ORDER)); ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--force", action="store_true")
+    ap = argparse.ArgumentParser(); ap.add_argument("mode", choices=["tables", "night", "check", "fixtures", "fixtures10", "demo", "key", "showcase", "progress"]); ap.add_argument("--only", default=",".join(ORDER)); ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--force", action="store_true")
     a = ap.parse_args(); only = [x for x in a.only.split(",") if x in ORDER]; now = dt.datetime.now(UTC)
     if a.mode == "demo": demo(now); ok = True
     elif a.mode == "key":
@@ -510,5 +552,5 @@ if __name__ == "__main__":
         try:
             with urllib.request.urlopen(f"{G}{PAGE}?" + urllib.parse.urlencode(dict(fields="name", access_token=t)), timeout=30) as r: print("key works for:", json.load(r)["name"])
         except Exception as e: ok = False; print("key does not work:", why(e) if t else "not set")
-    else: ok = {"tables": lambda: tables(now, only, a.dry_run, again=a.force), "night": lambda: night(only, a.dry_run), "check": lambda: check(only, a.dry_run), "showcase": lambda: showcase(now, a.dry_run), "fixtures": lambda: fixtures(only, a.dry_run, a.force), "fixtures10": lambda: fixtures(only, a.dry_run, wait=True)}[a.mode]()
+    else: ok = {"tables": lambda: tables(now, only, a.dry_run, again=a.force), "night": lambda: night(only, a.dry_run), "check": lambda: check(only, a.dry_run), "showcase": lambda: showcase(now, a.dry_run), "fixtures": lambda: fixtures(only, a.dry_run, a.force), "fixtures10": lambda: fixtures(only, a.dry_run, wait=True), "progress": lambda: progress(only, a.dry_run, a.force)}[a.mode]()
     sys.exit(0 if ok else 1)
